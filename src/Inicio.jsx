@@ -97,7 +97,8 @@ const getTextValue = (row, keys, fallback = '—') => {
 const toDate = (value) => {
   // Las columnas tipo DATE llegan como YYYY-MM-DD. JavaScript las interpreta
   // como UTC y en Paraguay caen en el día local anterior; conservar el día calendario.
-  const soloFecha = typeof value === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const soloFecha = typeof value === 'string'
+    && /^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/.exec(value);
   const date = soloFecha
     ? new Date(Number(soloFecha[1]), Number(soloFecha[2]) - 1, Number(soloFecha[3]))
     : value ? new Date(value) : null;
@@ -419,11 +420,10 @@ const Inicio = ({ perfilUsuario, accionInicial }) => {
       setError(null);
       try {
         let qVentas = supabase.from('ventas').select('id, cliente, cliente_nombre, total, estado_pago, monto_pagado, saldo_pendiente, articulos, nota_venta, fecha, caja_id, metodo_pago').eq('empresa_id', empresaId);
-        let qGastos = supabase.from('gastos').select('id, monto, fecha').eq('empresa_id', empresaId);
+        let qGastos = supabase.from('gastos').select('id, monto, fecha, ubicacion_id, caja_id').eq('empresa_id', empresaId);
         let qCompras = supabase.from('compras').select('id, proveedor_nombre, nro_factura, total, saldo_pendiente, fecha').eq('empresa_id', empresaId);
         if (filtroUbicacion) {
           qVentas = qVentas.eq('ubicacion_id', filtroUbicacion);
-          qGastos = qGastos.eq('ubicacion_id', filtroUbicacion);
           qCompras = qCompras.eq('ubicacion_id', filtroUbicacion);
         }
         let qCajas = supabase.from('caja_registros').select('*').eq('empresa_id', empresaId).eq('estado', 'Abierta');
@@ -517,7 +517,12 @@ const Inicio = ({ perfilUsuario, accionInicial }) => {
   };
 
   const ventasF = useMemo(() => ventas.filter((v) => dentroDelRango(v.fecha)), [ventas, rango]);
-  const gastosF = useMemo(() => gastos.filter((g) => dentroDelRango(g.fecha)), [gastos, rango]);
+  const gastosF = useMemo(() => gastos.filter((g) => {
+    if (!dentroDelRango(g.fecha)) return false;
+    if (!filtroUbicacion) return true;
+    // Compatibilidad con gastos antiguos que no guardaban ubicacion_id.
+    return !g.ubicacion_id || g.ubicacion_id === filtroUbicacion;
+  }), [gastos, rango, filtroUbicacion]);
   const comprasF = useMemo(() => compras.filter((c) => dentroDelRango(c.fecha)), [compras, rango]);
 
   // === TOTALES DEL PERÍODO ===
@@ -527,58 +532,18 @@ const Inicio = ({ perfilUsuario, accionInicial }) => {
   const neto = totalVentas - totalCompras - totalGastos;
 
   const ventasSemana = useMemo(() => {
-    const ahora = new Date();
-    const inicio = new Date(ahora);
-    const diasDesdeLunes = (ahora.getDay() + 6) % 7;
-    inicio.setDate(ahora.getDate() - diasDesdeLunes);
-    inicio.setHours(0, 0, 0, 0);
-    const fin = new Date(inicio);
-    fin.setDate(inicio.getDate() + 7);
-    return ventas.filter((venta) => {
-      const fecha = toDate(venta.fecha);
-      return fecha && fecha >= inicio && fecha < fin;
-    }).reduce((total, venta) => total + getNumericValue(venta, ['total', 'monto', 'valor']), 0);
-  }, [ventas]);
+    return ventasF.reduce((total, venta) => total + getNumericValue(venta, ['total', 'monto', 'valor']), 0);
+  }, [ventasF]);
 
   const ventasMes = useMemo(() => {
-    const ahora = new Date();
-    const inicio = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
-    const fin = new Date(ahora.getFullYear(), ahora.getMonth() + 1, 1);
-    return ventas.filter((venta) => {
-      const fecha = toDate(venta.fecha);
-      return fecha && fecha >= inicio && fecha < fin;
-    }).reduce((total, venta) => total + getNumericValue(venta, ['total', 'monto', 'valor']), 0);
-  }, [ventas]);
+    if (!rango.desde || !rango.hasta) return ventasSemana;
+    const dias = Math.max(1, Math.ceil((rango.hasta - rango.desde) / 86400000));
+    return ventasSemana / dias;
+  }, [rango, ventasSemana]);
 
-  const variacionVentasSemana = useMemo(() => {
-    const ahora = new Date();
-    const diasDesdeLunes = (ahora.getDay() + 6) % 7;
-    const inicioActual = new Date(ahora);
-    inicioActual.setDate(ahora.getDate() - diasDesdeLunes);
-    inicioActual.setHours(0, 0, 0, 0);
-    const inicioAnterior = new Date(inicioActual);
-    inicioAnterior.setDate(inicioActual.getDate() - 7);
-    const ventasAnteriores = ventas.filter((venta) => {
-      const fecha = toDate(venta.fecha);
-      return fecha && fecha >= inicioAnterior && fecha < inicioActual;
-    }).reduce((total, venta) => total + getNumericValue(venta, ['total', 'monto', 'valor']), 0);
-    return ventasAnteriores ? ((ventasSemana - ventasAnteriores) / ventasAnteriores) * 100 : null;
-  }, [ventas, ventasSemana]);
-
-  const variacionVentasMes = useMemo(() => {
-    const ahora = new Date();
-    const inicioActual = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
-    const inicioAnterior = new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1);
-    const ventasAnteriores = ventas.filter((venta) => {
-      const fecha = toDate(venta.fecha);
-      return fecha && fecha >= inicioAnterior && fecha < inicioActual;
-    }).reduce((total, venta) => total + getNumericValue(venta, ['total', 'monto', 'valor']), 0);
-    return ventasAnteriores ? ((ventasMes - ventasAnteriores) / ventasAnteriores) * 100 : null;
-  }, [ventas, ventasMes]);
-
-  // === SALDOS ACTUALES (no dependen del filtro de fecha) ===
-  const deudaCompras = compras.reduce((a, c) => a + getNumericValue(c, ['saldo_pendiente', 'saldo']), 0);
-  const ventasConCredito = ventas.filter((v) => getNumericValue(v, ['saldo_pendiente', 'saldo']) > 0);
+  // === SALDOS DEL PERÍODO PARA DEUDAS ASOCIADAS ===
+  const deudaCompras = comprasF.reduce((a, c) => a + getNumericValue(c, ['saldo_pendiente', 'saldo']), 0);
+  const ventasConCredito = ventasF.filter((v) => getNumericValue(v, ['saldo_pendiente', 'saldo']) > 0);
   const deudaVentas = ventasConCredito.reduce((a, v) => a + getNumericValue(v, ['saldo_pendiente', 'saldo']), 0);
 
   // === VARIACIÓN vs período anterior de igual duración ===
@@ -596,37 +561,35 @@ const Inicio = ({ perfilUsuario, accionInicial }) => {
     return ((totalVentas - ventasAnterior) / ventasAnterior) * 100;
   }, [rango, ventas, totalVentas]);
 
-  // === GRÁFICO: VENTAS DE LOS ÚLTIMOS 30 DÍAS, POR DÍA ===
+  // === GRÁFICO: VENTAS DEL PERÍODO SELECCIONADO, POR DÍA ===
   const datosUltimos30Dias = useMemo(() => {
-    const hasta = new Date();
-    const desde = new Date(hasta);
-    desde.setDate(hasta.getDate() - 29);
+    const hasta = rango.hasta ? new Date(rango.hasta) : new Date();
+    let desde = rango.desde ? new Date(rango.desde) : new Date(hasta);
+    if (!rango.desde) desde.setDate(hasta.getDate() - 29);
     desde.setHours(0, 0, 0, 0);
+    hasta.setHours(23, 59, 59, 999);
+    const dias = Math.min(366, Math.max(1, Math.ceil((hasta - desde) / 86400000)));
     const mapa = {};
     const orden = [];
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < dias; i++) {
       const d = new Date(desde); d.setDate(d.getDate() + i);
       const key = d.toLocaleDateString(locale, { day: '2-digit', month: 'short' });
       mapa[key] = 0;
       orden.push(key);
     }
-    ventas.forEach((v) => {
+    ventasF.forEach((v) => {
       const f = toDate(v.fecha);
       if (!f || f < desde || f > hasta) return;
       const key = f.toLocaleDateString(locale, { day: '2-digit', month: 'short' });
       if (mapa[key] !== undefined) mapa[key] += getNumericValue(v, ['total', 'monto', 'valor']);
     });
     return orden.map((name) => ({ name, total: mapa[name] }));
-  }, [ventas, locale]);
+  }, [ventasF, rango, locale]);
 
-  // === PIE: COMPOSICIÓN DE PAGOS DEL MES ACTUAL Y EL ANTERIOR ===
+  // === PIE: COMPOSICIÓN DE PAGOS DEL PERÍODO SELECCIONADO ===
   const datosComposicionPagos = useMemo(() => {
-    const ahora = new Date();
-    const inicio = new Date(ahora.getFullYear(), ahora.getMonth() - 1, 1);
     const acumulado = {};
-    ventas.forEach((venta) => {
-      const fecha = toDate(venta.fecha);
-      if (!fecha || fecha < inicio || fecha > ahora) return;
+    ventasF.forEach((venta) => {
       const metodoOriginal = String(venta.metodo_pago || 'Efectivo').trim();
       const metodoNormalizado = metodoOriginal.toLowerCase();
       const metodo = metodoNormalizado.includes('efect')
@@ -642,45 +605,66 @@ const Inicio = ({ perfilUsuario, accionInicial }) => {
       .map(([name, value]) => ({ name, value }))
       .filter((dato) => dato.value > 0)
       .sort((a, b) => b.value - a.value);
-  }, [ventas]);
+  }, [ventasF]);
   const totalComposicionPagos = datosComposicionPagos.reduce((total, dato) => total + dato.value, 0);
 
-  // === BARRAS: VENTAS VS COMPRAS VS GASTOS (6 MESES, siempre histórico reciente) ===
+  // === BARRAS: VENTAS VS COMPRAS VS GASTOS DEL PERÍODO ===
   const datos6meses = useMemo(() => {
-    const ahora = new Date();
+    const hasta = rango.hasta ? new Date(rango.hasta) : new Date();
+    const desde = rango.desde ? new Date(rango.desde) : new Date(hasta.getFullYear(), hasta.getMonth() - 5, 1);
+    desde.setDate(1);
+    desde.setHours(0, 0, 0, 0);
     const mapa = {};
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date(ahora.getFullYear(), ahora.getMonth() - i, 1);
-      const key = MESES_CORTOS[d.getMonth()];
-      mapa[key] = { name: key, Ventas: 0, Compras: 0, Gastos: 0 };
+    const meses = [];
+    const cursor = new Date(desde);
+    while (cursor <= hasta && meses.length < 24) {
+      const key = `${cursor.getFullYear()}-${cursor.getMonth()}`;
+      mapa[key] = {
+        name: `${MESES_CORTOS[cursor.getMonth()]} ${cursor.getFullYear()}`,
+        Ventas: 0,
+        Compras: 0,
+        Gastos: 0,
+      };
+      meses.push(key);
+      cursor.setMonth(cursor.getMonth() + 1);
     }
     const acumular = (lista, campo, keys) => {
       lista.forEach((item) => {
         const f = toDate(item.fecha);
         if (!f) return;
-        const key = MESES_CORTOS[f.getMonth()];
+        const key = `${f.getFullYear()}-${f.getMonth()}`;
         if (mapa[key]) mapa[key][campo] += getNumericValue(item, keys);
       });
     };
-    acumular(ventas, 'Ventas', ['total', 'monto', 'valor']);
-    acumular(compras, 'Compras', ['total', 'total_compra']);
-    acumular(gastos, 'Gastos', ['monto', 'total']);
-    return Object.values(mapa);
-  }, [ventas, compras, gastos]);
+    acumular(ventasF, 'Ventas', ['total', 'monto', 'valor']);
+    acumular(comprasF, 'Compras', ['total', 'total_compra']);
+    acumular(gastosF, 'Gastos', ['monto', 'total']);
+    return meses.map((key) => mapa[key]);
+  }, [ventasF, comprasF, gastosF, rango]);
 
-  // === BARRAS: AÑO FISCAL ACTUAL ===
+  // === BARRAS: VENTAS POR MES DEL PERÍODO ===
   const datosAnioFiscal = useMemo(() => {
-    const ahora = new Date();
-    const inicioAnio = new Date(ahora.getFullYear(), 0, 1);
+    const hasta = rango.hasta ? new Date(rango.hasta) : new Date();
+    const desde = rango.desde ? new Date(rango.desde) : new Date(hasta.getFullYear(), 0, 1);
+    desde.setDate(1);
+    desde.setHours(0, 0, 0, 0);
     const mapa = {};
-    MESES_CORTOS.forEach((m) => { mapa[m] = { name: `${m} ${ahora.getFullYear()}`, total: 0 }; });
-    ventas.forEach((v) => {
+    const meses = [];
+    const cursor = new Date(desde);
+    while (cursor <= hasta && meses.length < 24) {
+      const key = `${cursor.getFullYear()}-${cursor.getMonth()}`;
+      mapa[key] = { name: `${MESES_CORTOS[cursor.getMonth()]} ${cursor.getFullYear()}`, total: 0 };
+      meses.push(key);
+      cursor.setMonth(cursor.getMonth() + 1);
+    }
+    ventasF.forEach((v) => {
       const f = toDate(v.fecha);
-      if (!f || f < inicioAnio) return;
-      mapa[MESES_CORTOS[f.getMonth()]].total += getNumericValue(v, ['total', 'monto', 'valor']);
+      if (!f) return;
+      const key = `${f.getFullYear()}-${f.getMonth()}`;
+      if (mapa[key]) mapa[key].total += getNumericValue(v, ['total', 'monto', 'valor']);
     });
-    return Object.values(mapa);
-  }, [ventas]);
+    return meses.map((key) => mapa[key]);
+  }, [ventasF, rango]);
 
   // === TOP 5 PRODUCTOS POR IMPORTE VENDIDO (del período elegido) ===
   const idsVentasF = new Set(ventasF.map((v) => v.id));
@@ -715,7 +699,7 @@ const Inicio = ({ perfilUsuario, accionInicial }) => {
       return `Abierta hace ${horas}h ${minutos}min (desde ${hora})`;
     };
     return cajasAbiertas.map((caja) => {
-      const ventasDeCaja = ventas.filter((v) => v.caja_id === caja.id);
+      const ventasDeCaja = ventasF.filter((v) => v.caja_id === caja.id);
       const totalVentasCaja = ventasDeCaja.reduce((a, v) => a + getNumericValue(v, ['total', 'monto', 'valor']), 0);
       const totalEfectivo = ventasDeCaja.filter((v) => (v.metodo_pago || '').toLowerCase() === 'efectivo').reduce((a, v) => a + getNumericValue(v, ['total']), 0);
       const totalTarjeta = ventasDeCaja.filter((v) => (v.metodo_pago || '').toLowerCase() === 'tarjeta').reduce((a, v) => a + getNumericValue(v, ['total']), 0);
@@ -730,7 +714,7 @@ const Inicio = ({ perfilUsuario, accionInicial }) => {
         transacciones: ventasDeCaja.length,
       };
     });
-  }, [cajasAbiertas, ventas, ubicacionesMapa, nombreDelNegocio]);
+  }, [cajasAbiertas, ventasF, ubicacionesMapa, nombreDelNegocio, locale]);
 
   const forzarCierreCaja = async (idCaja) => {
     if (!window.confirm("¿Estás seguro de forzar el cierre de esta caja? (Usar solo si quedó atascada)")) return;
@@ -757,7 +741,7 @@ const Inicio = ({ perfilUsuario, accionInicial }) => {
     .sort((a, b) => b.monto - a.monto)
     .slice(0, 10);
 
-  const deudasPagar = compras
+  const deudasPagar = comprasF
     .filter((c) => getNumericValue(c, ['saldo_pendiente', 'saldo']) > 0)
     .map((c) => ({
       proveedor: getTextValue(c, ['proveedor_nombre', 'proveedor'], 'Proveedor'),
@@ -800,7 +784,7 @@ const Inicio = ({ perfilUsuario, accionInicial }) => {
   }, [productos, hayCaducidad]);
 
   // === ÓRDENES DE VENTA (pedidos pendientes) ===
-  const ordenesVenta = ventas
+  const ordenesVenta = ventasF
     .filter((v) => getTextValue(v, ['estado_pago'], '') === 'Pendiente')
     .map((v) => ({
       fecha: v.fecha,
@@ -1186,14 +1170,14 @@ const Inicio = ({ perfilUsuario, accionInicial }) => {
 
         {/* RESUMEN DE VENTAS */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-          <CardKpi compact icon={CalendarDays} gradient="from-slate-500 to-slate-700" label="Ventas esta semana" value={ventasSemana} trend={variacionVentasSemana} vsPreviousPeriod={t('vsPreviousPeriod')} />
-          <CardKpi compact icon={CalendarDays} gradient="from-slate-500 to-slate-700" label="Ventas este mes" value={ventasMes} trend={variacionVentasMes} vsPreviousPeriod={t('vsPreviousPeriod')} />
+          <CardKpi compact icon={CalendarDays} gradient="from-slate-500 to-slate-700" label="Ventas del período" value={ventasSemana} trend={variacionVsAnterior} vsPreviousPeriod={t('vsPreviousPeriod')} />
+          <CardKpi compact icon={CalendarDays} gradient="from-slate-500 to-slate-700" label="Promedio diario" value={ventasMes} trend={variacionVsAnterior} vsPreviousPeriod={t('vsPreviousPeriod')} />
         </div>
 
         {/* GRÁFICO ÚLTIMOS DÍAS + COMPOSICIÓN */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
           <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
-            <h3 className="font-black text-gray-800 mb-6 flex items-center gap-2"><LineChart size={20} className="text-blue-500" /> Ventas últimos 30 días</h3>
+            <h3 className="font-black text-gray-800 mb-6 flex items-center gap-2"><LineChart size={20} className="text-blue-500" /> Ventas del período seleccionado</h3>
             <div className="h-[240px] sm:h-[300px] w-full min-w-0">
               {datosUltimos30Dias.some((d) => d.total > 0) ? (
                 <ResponsiveContainer width="100%" height="100%">
@@ -1216,7 +1200,7 @@ const Inicio = ({ perfilUsuario, accionInicial }) => {
           </div>
 
           <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
-            <h3 className="font-black text-gray-800 mb-6 flex items-center gap-2"><PieChartIcon size={20} className="text-blue-500" /> Composición de pagos (este mes y el anterior)</h3>
+            <h3 className="font-black text-gray-800 mb-6 flex items-center gap-2"><PieChartIcon size={20} className="text-blue-500" /> Composición de pagos del período</h3>
             <div className="relative h-[240px] sm:h-[300px] w-full min-w-0">
               {datosComposicionPagos.length > 0 ? (
                 <ResponsiveContainer width="100%" height="100%">
@@ -1274,7 +1258,7 @@ const Inicio = ({ perfilUsuario, accionInicial }) => {
         {/* VENTAS VS COMPRAS VS GASTOS + TOP PRODUCTOS */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
           <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
-            <h3 className="font-black text-gray-800 mb-6 flex items-center gap-2"><BarChart3 size={20} className="text-blue-500" /> {t('salesPurchasesExpenses')} (6 meses)</h3>
+            <h3 className="font-black text-gray-800 mb-6 flex items-center gap-2"><BarChart3 size={20} className="text-blue-500" /> {t('salesPurchasesExpenses')} del período</h3>
             <div className="h-[230px] sm:h-[280px] w-full min-w-0">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={datos6meses}>
@@ -1328,7 +1312,7 @@ const Inicio = ({ perfilUsuario, accionInicial }) => {
 
         {/* AÑO FISCAL ACTUAL */}
         <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 mb-4">
-          <h3 className="font-black text-gray-800 mb-6 flex items-center gap-2"><CalendarRange size={20} className="text-blue-500" /> {t('currentFiscalYear')}</h3>
+          <h3 className="font-black text-gray-800 mb-6 flex items-center gap-2"><CalendarRange size={20} className="text-blue-500" /> Ventas mensuales del período</h3>
           <div className="h-[280px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={datosAnioFiscal}>

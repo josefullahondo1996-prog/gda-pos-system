@@ -104,6 +104,7 @@ const GastosDelTurno = ({ cajaInfo, onClose, abrirFormulario = false }) => {
       };
       if (empresaId) nuevoGasto.empresa_id = empresaId;
       if (cajaInfo?.id) nuevoGasto.caja_id = cajaInfo.id;
+      if (cajaInfo?.ubicacion_id) nuevoGasto.ubicacion_id = cajaInfo.ubicacion_id;
 
       const { error } = await supabase.from('gastos').insert([nuevoGasto]);
       if (error) throw error;

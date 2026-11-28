@@ -4,6 +4,7 @@ import { useEmpresaInfo } from './utils/useEmpresa';
 import { useNotificacion } from './NotificacionContext';
 import { sonidoExito } from './utils/sonido';
 import { useLanguage } from './LanguageContext';
+import { useSucursalActiva } from './utils/SucursalContext';
 
 const CATEGORIAS = [
   'Compra de mercadería',
@@ -32,6 +33,7 @@ const formatGs = (value) => `${Number(value || 0).toLocaleString('es-PY')} Gs`;
 export default function Gastos({ vistaInicial = 'lista' }) {
   const { t, locale } = useLanguage();
   const { id: empresaId, nombre: nombreEmpresa } = useEmpresaInfo();
+  const { sucursalActiva } = useSucursalActiva();
   const { notificar, confirmar } = useNotificacion();
   const [vista, setVista] = useState(vistaInicial);
   const [gastos, setGastos] = useState([]);
@@ -119,6 +121,7 @@ export default function Gastos({ vistaInicial = 'lista' }) {
     try {
       const { error } = await supabase.from('gastos').insert([{
         empresa_id: empresaId,
+        ubicacion_id: sucursalActiva || null,
         descripcion: form.descripcion.trim() || items.map((item) => item.descripcion.trim()).join(', '),
         monto,
         categoria: form.categoria,
