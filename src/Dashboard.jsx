@@ -389,22 +389,30 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
     if (menuExpandido === menu) {
       setMenuExpandido(null);
       // Mantener el contenido montado hasta que termine el cierre visual.
-      submenuTimerRef.current = window.setTimeout(() => setMenuRenderizado(null), 520);
+      submenuTimerRef.current = window.setTimeout(() => setMenuRenderizado(null), 650);
     } else {
       setMenuRenderizado(menu);
       setMenuExpandido(menu);
     }
   };
 
+  const acentoSubmenu = (menu) => ({
+    usuarios: '#7C7CFA', contactos: '#74AA9C', productos: '#00B6FF',
+    compras: '#D97757', ventas: '#74AA9C', transferencias_stock: '#00B6FF',
+    control_stock: '#00B6FF', gastos: '#D97757', caja_banco: '#74AA9C',
+    informes: '#7C7CFA', restaurante: '#D97757', configuraciones: '#8b9099',
+  })[menu] || '#245a81';
+
   const estiloSubmenu = (menu) => ({
+    '--module-accent': acentoSubmenu(menu),
     // El menú vive dentro de una columna flex con scroll. Evitar flex-shrink
     // impide que el navegador aplaste el submenú hasta dejar visible una sola fila.
     maxHeight: menuExpandido === menu ? '720px' : '0px',
     opacity: menuExpandido === menu ? 1 : 0,
-    transform: menuExpandido === menu ? 'translateY(0)' : 'translateY(-7px)',
+    transform: menuExpandido === menu ? 'translateY(0) scale(1)' : 'translateY(14px) scale(.985)',
     overflow: 'hidden',
     flexShrink: 0,
-    transition: 'max-height 500ms cubic-bezier(0.22, 1, 0.36, 1), opacity 360ms ease, transform 420ms cubic-bezier(0.22, 1, 0.36, 1)',
+    transition: 'max-height 620ms cubic-bezier(.3, 1.18, .5, 1), opacity 360ms ease, transform 520ms cubic-bezier(.3, 1.18, .5, 1)',
     pointerEvents: menuExpandido === menu ? 'auto' : 'none',
   });
 
@@ -978,7 +986,7 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
   `;
 
   const estiloBotonDesplegable = (menuName) => `
-    pypos-nav-item group relative w-full min-h-[42px] text-left text-[14px] font-semibold tracking-[0.01em] transition-colors duration-150 flex items-center justify-between overflow-hidden
+    pypos-nav-item pypos-module-button pypos-module-${menuName} group relative w-full min-h-[42px] text-left text-[14px] font-semibold tracking-[0.01em] transition-colors duration-150 flex items-center justify-between overflow-hidden
     ${sidebarColapsado ? 'justify-center px-2 mx-1.5 rounded-xl' : 'px-3 py-2.5 mx-2 rounded-xl'}
     ${menuExpandido === menuName
       ? 'pypos-nav-active text-[#245a81] border-l-2 border-[#245a81]'

@@ -1397,12 +1397,12 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
   };
 
   return (
-    <div className="flex flex-col h-screen bg-gray-100 font-sans overflow-hidden">
+    <div className="pos-screen flex flex-col h-screen bg-gray-100 font-sans overflow-hidden">
 
       {pedidoRestaurante && <div className="mx-3 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"><span><b>Cuenta QR de {pedidoRestaurante.mesa_nombre || 'mesa'} · {pedidoRestaurante.numero_pedido}</b> está cargada con sus precios originales. Los artículos están bloqueados para proteger el total. Revisa y selecciona cómo cobrar.</span><button type="button" onClick={vaciarCarrito} className="rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs font-bold text-emerald-800">Salir de esta cuenta</button></div>}
       {pedidoDelivery && <div className="mx-3 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-950"><span><b>Delivery {pedidoDelivery.numero_pedido}</b> · entrega confirmada. Total incluye envío de {formatGs(pedidoDelivery.delivery_costo)}. El repartidor recibió {formatGs(pedidoDelivery.efectivo_recibido)} y devolvió {formatGs(pedidoDelivery.vuelto)}. Los artículos y el importe están bloqueados; al cobrar se registra la venta en esta caja y se descuenta stock.</span><button type="button" onClick={vaciarCarrito} className="rounded-md border border-blue-300 bg-white px-2.5 py-1 text-xs font-bold text-blue-800">Salir del pedido</button></div>}
 
-      <div data-guia-tour="operacion" className="bg-white border-b border-gray-200 px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+      <div data-guia-tour="operacion" className="pos-toolbar bg-white border-b border-gray-200 px-4 py-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3">
           <button onClick={() => onVolver && onVolver()} className="text-gray-500 hover:text-gray-800 font-medium text-sm">
             ← Volver
@@ -1457,9 +1457,9 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
         </div>
       </div>
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="pos-workspace flex flex-1 overflow-hidden">
 
-        <div className="w-full lg:w-[56%] flex flex-col border-r border-gray-200 bg-white overflow-hidden">
+        <div className="pos-cart-panel w-full lg:w-[56%] flex flex-col border-r border-gray-200 bg-white overflow-hidden">
           <div className="p-3 border-b border-gray-100 flex gap-2 items-center">
             <div className="relative">
               <input
@@ -1663,13 +1663,14 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
 
         </div>
 
-        <div className="hidden lg:flex flex-col flex-1 p-4 overflow-hidden">
+        <div className="pos-catalog-panel hidden lg:flex flex-col flex-1 p-4 overflow-hidden">
           <div className="flex gap-2 overflow-x-auto pb-3">
             {categorias.map((cat) => (
               <button
                 key={cat}
                 onClick={() => setCategoriaActiva(cat)}
-                className={`whitespace-nowrap px-4 py-2 rounded-full text-sm font-bold border transition-colors ${categoriaActiva === cat
+                aria-pressed={categoriaActiva === cat}
+                className={`pos-category-chip whitespace-nowrap px-4 py-2 rounded-full text-sm font-bold border transition-colors ${categoriaActiva === cat
                     ? 'bg-orange-500 text-white border-orange-500'
                     : 'bg-white text-gray-600 border-gray-200 hover:border-orange-300'
                   }`}
@@ -1716,7 +1717,7 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
                     onClick={() => agregarAlCarrito(prod)}
                     type="button"
                     aria-label={`Agregar ${prod.nombre} al carrito`}
-                    className="group relative min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-300 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2"
+                    className="pos-product-card group relative min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-300 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2"
                   >
                     <div className="relative flex h-28 items-center justify-center overflow-hidden bg-gradient-to-br from-slate-50 via-white to-orange-50/60 p-3">
                       {prod.imagen_url ? (
@@ -1743,7 +1744,7 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
           </div>
         </div>
       </div>
-      <section aria-label="Resumen y acciones de venta" className="shrink-0 border-t border-slate-300 bg-slate-100 px-3 py-2 shadow-[0_-3px_12px_rgba(15,23,42,0.10)]">
+      <section aria-label="Resumen y acciones de venta" className="pos-checkout-bar shrink-0 border-t border-slate-300 bg-slate-100 px-3 py-2 shadow-[0_-3px_12px_rgba(15,23,42,0.10)]">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-7">
           <div className="flex items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2"><span className="text-xs font-bold text-slate-500">Artículos</span><strong className="text-lg text-slate-900">{totalArticulos}</strong></div>
           <div className="flex items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2"><span className="text-xs font-bold text-slate-500">Total</span><strong className="text-sm text-slate-900">{formatMoneda(totalEnMoneda, monedaVenta)}</strong></div>
@@ -1773,7 +1774,7 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
               <div className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-l-xl bg-slate-900 px-2 text-white"><strong className="text-base leading-tight">{equivalente === null ? '—' : equivalente.toLocaleString('es-PY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong><span className="mt-1 whitespace-nowrap text-[7px] text-slate-400">{tasaCompra > 0 ? `1 ${codigo} = ${tasaCompra.toLocaleString('es-PY')} Gs` : 'Sin cotización de hoy'}</span></div>
             </div>;
           })}</div>}
-          <div className="flex min-w-[205px] shrink-0 flex-col items-end rounded-xl bg-slate-900 px-5 py-2 text-white shadow-lg"><span className="text-[10px] font-black tracking-[.16em] text-slate-300">TOTAL A PAGAR</span><strong className="text-2xl leading-tight">{formatMoneda(totalEnMoneda, monedaVenta)}</strong></div>
+          <div className="pos-total-due flex min-w-[205px] shrink-0 flex-col items-end rounded-xl bg-slate-900 px-5 py-2 text-white shadow-lg"><span className="text-[10px] font-black tracking-[.16em] text-slate-300">TOTAL A PAGAR</span><strong className="text-2xl leading-tight">{formatMoneda(totalEnMoneda, monedaVenta)}</strong></div>
           <div aria-label="Marca PyPOS" className="flex shrink-0 items-center justify-center px-1"><LogoPyPos size={32} /></div>
         </div>
         {(vuelto > 0 || saldoPendiente > 0) && <div className="mt-1 flex flex-wrap gap-x-5 text-xs font-bold">{vuelto > 0 && <span className="text-emerald-700">Vuelto: {formatMoneda(vueltoEnMoneda, monedaVenta)} · {formatGs(vuelto)}</span>}{saldoPendiente > 0 && <span className="text-red-700">Saldo pendiente: {formatMoneda(saldoPendienteEnMoneda, monedaVenta)} · {formatGs(saldoPendiente)}</span>}</div>}

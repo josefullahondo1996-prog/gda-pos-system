@@ -132,7 +132,16 @@
 .pypos-sidebar { background: #fff; border-right: 1px solid var(--ds-border); box-shadow: none; }
 .pypos-sidebar > div:first-child { background: #fff; box-shadow: none; }
 .pypos-sidebar > nav { background: #fff; }
-.pypos-sidebar .sidebar-submenu { border-left: 0; border-radius: 0 0 6px 6px; background: #1e1f35; }
+.pypos-sidebar .sidebar-submenu {
+  position: relative;
+  margin: 3px 7px 7px;
+  border: 1.5px solid rgb(255 255 255 / 9%);
+  border-radius: 20px;
+  background: #222228;
+  box-shadow: inset 0 40px 40px -32px rgb(255 255 255 / 20%), inset 0 8px 12px rgb(255 255 255 / 12%), 0 12px 28px rgb(0 0 0 / 18%);
+  transform-origin: top center;
+  will-change: max-height, opacity, transform;
+}
 .pypos-topbar { background: #fff; box-shadow: none; backdrop-filter: none; }
 .pypos-nav-item { isolation: isolate; }
 .pypos-sidebar .pypos-nav-item { border-radius: 6px; }
@@ -151,6 +160,27 @@
 .pypos-sidebar .pypos-nav-active > svg,
 .pypos-sidebar .pypos-nav-active > div > svg { color: #6246ea; }
 .pypos-sidebar .pypos-nav-active > span { color: #6246ea; }
+.pypos-sidebar .pypos-module-button.pypos-nav-active { color: var(--module-accent); }
+.pypos-sidebar .pypos-module-button.pypos-nav-active > svg,
+.pypos-sidebar .pypos-module-button.pypos-nav-active > div > svg,
+.pypos-sidebar .pypos-module-button.pypos-nav-active > span { color: var(--module-accent); }
+.pypos-module-usuarios { --module-accent: #7C7CFA; }
+.pypos-module-contactos { --module-accent: #74AA9C; }
+.pypos-module-productos,
+.pypos-module-transferencias_stock,
+.pypos-module-control_stock { --module-accent: #00B6FF; }
+.pypos-module-compras,
+.pypos-module-gastos,
+.pypos-module-restaurante { --module-accent: #D97757; }
+.pypos-module-ventas,
+.pypos-module-caja_banco { --module-accent: #74AA9C; }
+.pypos-module-informes { --module-accent: #7C7CFA; }
+.pypos-module-configuraciones { --module-accent: #8b9099; }
+.pypos-sidebar .pypos-module-button.pypos-nav-active::before {
+  background: color-mix(in srgb, var(--module-accent) 13%, #222228);
+  box-shadow: inset 0 1px 12px color-mix(in srgb, var(--module-accent) 10%, transparent), 0 5px 22px color-mix(in srgb, var(--module-accent) 10%, transparent);
+}
+.pypos-sidebar .pypos-module-button.pypos-nav-active > div > svg { transform: scale(1.07) rotate(4deg); }
 .pypos-sidebar .pypos-nav-inactive { color: #334155; }
 .pypos-sidebar .pypos-nav-inactive > svg,
 .pypos-sidebar .pypos-nav-inactive > div > svg { color: #71849b; }
@@ -165,27 +195,70 @@
   opacity: 1;
 }
 .pypos-sidebar .sidebar-submenu > a {
-  column-gap: 4px;
-  padding-left: 30px;
-  color: #69758b;
+  position: relative;
+  min-height: 40px;
+  margin: 2px 7px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  padding: 8px 58px 8px 18px;
+  color: rgb(255 255 255 / 69%);
+  column-gap: 8px;
+  transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
 }
 .pypos-sidebar .sidebar-submenu > a::before {
-  content: "→";
+  width: 5px;
+  height: 5px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--module-accent, #8b9099) 72%, white);
+  content: "";
+}
+.pypos-sidebar .sidebar-submenu > a::after {
+  position: absolute;
+  right: 12px;
+  color: var(--module-accent, #8b9099);
+  content: "Abrir ↗";
+  font-size: 10px;
+  font-weight: 650;
+  opacity: 0;
+  transform: translate(-6px, 6px);
+  transition: opacity 180ms ease, transform 220ms cubic-bezier(.3, 1.18, .5, 1);
 }
 .pypos-sidebar .sidebar-submenu > a:hover {
   color: #fff;
-  background: rgb(255 255 255 / 8%);
+  background: rgb(255 255 255 / 7%);
+  box-shadow: inset 0 1px 10px rgb(255 255 255 / 7%), 0 0 20px color-mix(in srgb, var(--module-accent, #8b9099) 10%, transparent);
+}
+.pypos-sidebar .sidebar-submenu > a:hover::after,
+.pypos-sidebar .sidebar-submenu > a:focus-visible::after {
+  opacity: 1;
+  transform: translate(0, 0);
 }
 .pypos-sidebar .sidebar-submenu > a[class*="bg-white"] {
-  border-left: 0;
-  border-radius: 5px;
-  background: #ff8200;
-  color: #1e1f35;
+  border: 2.6px solid color-mix(in srgb, var(--module-accent, #8b9099) 20%, transparent);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--module-accent, #8b9099) 16%, #222228);
+  color: #fff;
   font-weight: 600;
+  box-shadow: inset 0 1px 10px color-mix(in srgb, var(--module-accent, #8b9099) 10%, transparent), 0 0 22px color-mix(in srgb, var(--module-accent, #8b9099) 12%, transparent);
 }
 .pypos-sidebar .sidebar-submenu > a[class*="bg-white"]:hover {
-  background: #ff8200;
-  color: #1e1f35;
+  background: color-mix(in srgb, var(--module-accent, #8b9099) 21%, #222228);
+  color: #fff;
+}
+.pypos-sidebar .sidebar-submenu[aria-hidden="false"] > a {
+  animation: pypos-module-row-in 460ms cubic-bezier(.3, 1.18, .5, 1) both;
+}
+.pypos-sidebar .sidebar-submenu[aria-hidden="false"] > a:nth-child(2) { animation-delay: 45ms; }
+.pypos-sidebar .sidebar-submenu[aria-hidden="false"] > a:nth-child(3) { animation-delay: 90ms; }
+.pypos-sidebar .sidebar-submenu[aria-hidden="false"] > a:nth-child(4) { animation-delay: 135ms; }
+.pypos-sidebar .sidebar-submenu[aria-hidden="false"] > a:nth-child(n + 5) { animation-delay: 180ms; }
+@keyframes pypos-module-row-in {
+  0% { opacity: 0; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--module-accent, #8b9099) 35%, transparent)); transform: translateY(14px); }
+  100% { opacity: 1; filter: drop-shadow(0 0 0 transparent); transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pypos-sidebar .sidebar-submenu[aria-hidden="false"] > a { animation: none; }
 }
 .pypos-mobile-nav {
   --pypos-mobile-count: 4;
@@ -239,6 +312,56 @@
 .login-card .ds-field { padding-left: 40px; }
 
 .login-card button:not([type="submit"]) { transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease; }
+
+/* Restaurant POS module selector: keeps the existing navigation and adds a quiet spring response. */
+.restaurant-module-tab {
+  position: relative;
+  overflow: hidden;
+  transition: color 220ms ease, background-color 220ms ease, box-shadow 260ms ease, transform 320ms cubic-bezier(.3, 1.18, .5, 1);
+}
+.restaurant-module-tab::after {
+  position: absolute;
+  inset: 1px;
+  border: 1px solid transparent;
+  border-radius: inherit;
+  content: "";
+  pointer-events: none;
+  transition: border-color 240ms ease, box-shadow 240ms ease;
+}
+.restaurant-module-tab:hover { transform: translateY(-1px); }
+.restaurant-module-tab.is-active {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%), 0 5px 16px rgb(249 115 22 / 20%);
+}
+.restaurant-module-tab.is-active::after {
+  border-color: rgb(255 255 255 / 18%);
+  box-shadow: inset 0 8px 12px -10px rgb(255 255 255 / 50%);
+}
+.restaurant-module-tab > svg { transition: transform 320ms cubic-bezier(.3, 1.18, .5, 1); }
+.restaurant-module-tab.is-active > svg { transform: scale(1.07) rotate(4deg); }
+.restaurant-pos-root > section { animation: restaurant-panel-enter 380ms cubic-bezier(.3, 1.18, .5, 1) both; }
+@keyframes restaurant-panel-enter {
+  from { opacity: 0; transform: translateY(10px) scale(.992); filter: blur(2px); }
+  to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+
+/* POS sales workspace: visually separates catalog, active cart and always visible checkout. */
+.pos-screen { background: #f4f6f8; color: #172033; }
+.pos-toolbar { min-height: 52px; border-color: #e1e6eb; }
+.pos-workspace { min-height: 0; background: #f4f6f8; }
+.pos-cart-panel { border-color: #e1e6eb; }
+.pos-catalog-panel { background: #f4f6f8; }
+.pos-category-chip { transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 220ms ease, transform 320ms cubic-bezier(.3, 1.18, .5, 1); }
+.pos-category-chip:hover { transform: translateY(-1px); }
+.pos-category-chip[aria-pressed="true"] { box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), 0 3px 10px rgb(15 23 42 / 12%); }
+.pos-product-card { border-radius: 12px; box-shadow: 0 1px 3px rgb(15 23 42 / 6%); }
+.pos-product-card:hover { box-shadow: 0 8px 20px rgb(15 23 42 / 11%); }
+.pos-product-card > div:first-child { background: #f5f7f9 !important; }
+.pos-checkout-bar { position: relative; z-index: 2; border-color: #d9e0e6; background: #f8fafb; }
+.pos-total-due { box-shadow: 0 4px 14px rgb(15 23 42 / 18%); }
+@media (max-width: 1023px) {
+  .pos-toolbar { max-height: 23vh; overflow-y: auto; }
+  .pos-checkout-bar { max-height: 35vh; overflow-y: auto; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
