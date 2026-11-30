@@ -236,7 +236,7 @@ const Inicio = ({ perfilUsuario, accionInicial }) => {
         .eq('empresa_id', empresaId)
         .neq('estado', 'Completada')
         .neq('estado', 'Cerrada')
-        .order('fecha_creacion', { ascending: false })
+        .order('id', { ascending: false })
         .limit(5);
 
       if (!otError) setOtPendientes(otsData || []);

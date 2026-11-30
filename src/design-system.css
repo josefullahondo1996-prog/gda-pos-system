@@ -129,32 +129,63 @@
 .pypos-main .fixed.inset-0 > div.bg-white[class*="shadow-xl"] { border: 1px solid var(--ds-border); border-radius: var(--ds-radius-dialog); box-shadow: var(--ds-shadow-dialog); }
 .pypos-main button:not(:disabled) { transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease; }
 
-.pypos-sidebar { background: var(--ds-surface); border-right: 1px solid var(--ds-border); box-shadow: none; }
-.pypos-sidebar > div:first-child { background: var(--ds-surface); box-shadow: none; }
-.pypos-sidebar > nav { background: #f7f9fb; }
-.pypos-sidebar .sidebar-submenu { border-left: 1px solid var(--ds-border); border-radius: 0; background: #eef2f6; }
+.pypos-sidebar { background: #fff; border-right: 1px solid var(--ds-border); box-shadow: none; }
+.pypos-sidebar > div:first-child { background: #fff; box-shadow: none; }
+.pypos-sidebar > nav { background: #fff; }
+.pypos-sidebar .sidebar-submenu { border-left: 0; border-radius: 0 0 6px 6px; background: #1e1f35; }
 .pypos-topbar { background: #fff; box-shadow: none; backdrop-filter: none; }
 .pypos-nav-item { isolation: isolate; }
+.pypos-sidebar .pypos-nav-item { border-radius: 6px; }
 .pypos-nav-item::before {
   content: "";
   position: absolute;
   z-index: -1;
   inset: 0;
   border-radius: inherit;
-  background: #e8f1f8;
+  background: #1e1f35;
   transform: scaleX(.86) scaleY(.82);
   opacity: 0;
   transition: transform 260ms cubic-bezier(.22, 1, .36, 1), opacity 180ms ease;
 }
+.pypos-sidebar .pypos-nav-active { color: #ff4d00; border-left-color: transparent; }
+.pypos-sidebar .pypos-nav-active > svg,
+.pypos-sidebar .pypos-nav-active > div > svg { color: #6246ea; }
+.pypos-sidebar .pypos-nav-active > span { color: #6246ea; }
+.pypos-sidebar .pypos-nav-inactive { color: #334155; }
+.pypos-sidebar .pypos-nav-inactive > svg,
+.pypos-sidebar .pypos-nav-inactive > div > svg { color: #71849b; }
 .pypos-nav-active::before {
   transform: scaleX(1) scaleY(1);
   opacity: 1;
   animation: pypos-nav-pill-in 420ms cubic-bezier(.22, 1, .36, 1);
 }
 .pypos-nav-inactive:hover::before {
-  background: #eef2f6;
+  background: #f1f3f6;
   transform: scaleX(.96) scaleY(.9);
   opacity: 1;
+}
+.pypos-sidebar .sidebar-submenu > a {
+  column-gap: 4px;
+  padding-left: 30px;
+  color: #69758b;
+}
+.pypos-sidebar .sidebar-submenu > a::before {
+  content: "→";
+}
+.pypos-sidebar .sidebar-submenu > a:hover {
+  color: #fff;
+  background: rgb(255 255 255 / 8%);
+}
+.pypos-sidebar .sidebar-submenu > a[class*="bg-white"] {
+  border-left: 0;
+  border-radius: 5px;
+  background: #ff8200;
+  color: #1e1f35;
+  font-weight: 600;
+}
+.pypos-sidebar .sidebar-submenu > a[class*="bg-white"]:hover {
+  background: #ff8200;
+  color: #1e1f35;
 }
 .pypos-mobile-nav {
   --pypos-mobile-count: 4;

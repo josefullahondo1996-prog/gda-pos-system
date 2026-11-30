@@ -1183,7 +1183,7 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
       {/* ========================================== */}
       {!posPantallaCompleta && (
         <aside className={`pypos-sidebar
-          ${sidebarColapsado ? 'w-[78px]' : 'w-[250px]'}
+          ${sidebarColapsado ? 'w-[78px]' : 'w-[228px]'}
           transition-[width,transform] duration-300 ease-out bg-white text-slate-800 flex flex-col h-full shadow-[4px_0_12px_rgba(15,23,42,0.06)] z-30
           fixed inset-y-0 left-0 transform ${menuMovilAbierto ? 'translate-x-0' : '-translate-x-full'}
           hidden md:relative md:translate-x-0 md:flex
