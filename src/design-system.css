@@ -260,6 +260,15 @@
 @media (prefers-reduced-motion: reduce) {
   .pypos-sidebar .sidebar-submenu[aria-hidden="false"] > a { animation: none; }
 }
+
+/* Entrada sutil para cada módulo montado en el área de trabajo del Dashboard. */
+.pypos-screen-enter { animation: pypos-screen-open 420ms cubic-bezier(.3, 1.18, .5, 1) both; }
+@keyframes pypos-screen-open {
+  0% { opacity: .68; outline: 1px solid rgb(44 110 159 / 22%); outline-offset: -6px; box-shadow: inset 0 18px 32px -28px rgb(44 110 159 / 30%); }
+  72% { opacity: 1; outline-color: rgb(44 110 159 / 10%); outline-offset: -1px; }
+  100% { opacity: 1; outline-color: transparent; outline-offset: 0; box-shadow: inset 0 0 0 transparent; }
+}
+
 .pypos-mobile-nav {
   --pypos-mobile-count: 4;
   --pypos-mobile-index: 0;
@@ -304,6 +313,23 @@
 .login-page { isolation: auto; overflow: auto; background: var(--ds-canvas); }
 .login-page::before, .login-page::after { content: none; display: none; }
 .login-card { border-color: var(--ds-border); border-radius: var(--ds-radius-dialog); box-shadow: 0 8px 28px rgb(20 39 58 / 9%); }
+.login-panel-motion {
+  animation: login-panel-enter 560ms cubic-bezier(.3, 1.18, .5, 1) both;
+  transition: border-color 260ms ease, box-shadow 320ms ease;
+}
+.login-panel-motion:focus-within {
+  border-color: rgb(44 110 159 / 35%);
+  box-shadow: 0 14px 38px rgb(20 39 58 / 12%), 0 0 0 4px rgb(44 110 159 / 7%);
+}
+.login-form-panel { animation: login-form-enter 380ms cubic-bezier(.3, 1.18, .5, 1) both; }
+@keyframes login-panel-enter {
+  from { opacity: 0; transform: translateY(16px) scale(.975); filter: blur(3px); box-shadow: 0 0 0 rgb(20 39 58 / 0%); }
+  to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+@keyframes login-form-enter {
+  from { opacity: 0; transform: translateY(10px); filter: blur(2px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
 .login-card h2 { color: var(--ds-text); text-wrap: balance; }
 .login-card :is(input:not([type="checkbox"]), select) { min-height: 44px; border-color: var(--ds-border-strong); border-radius: var(--ds-radius-control); background: #fff; }
 .login-card :is(input, select):focus-visible { border-color: var(--ds-focus); outline: 2px solid rgb(44 110 159 / 20%); outline-offset: 1px; }

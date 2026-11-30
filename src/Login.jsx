@@ -67,7 +67,7 @@ const Login = ({ setSession, onCrearNegocio, errorExterno }) => {
   return (
     <div className="login-page min-h-screen flex flex-col justify-center items-center p-4">
       <div className="login-language w-full max-w-md flex justify-end mb-3"><LanguageSelector /></div>
-      <div className="login-card bg-white p-8 rounded-2xl shadow-lg w-full max-w-md text-center border border-gray-100">
+      <div className="login-card login-panel-motion bg-white p-8 rounded-2xl shadow-lg w-full max-w-md text-center border border-gray-100">
         
         <div className="flex justify-center items-center mb-6">
           <LogoPyPos size={52} />
@@ -94,7 +94,7 @@ const Login = ({ setSession, onCrearNegocio, errorExterno }) => {
         {avisoRecuperacion && <div role="status" className="mb-4 rounded-lg bg-emerald-50 p-3 text-left text-sm text-emerald-800">{avisoRecuperacion}</div>}
 
         {mostrarRecuperacion ? (
-          <form onSubmit={solicitarRecuperacion} className="space-y-4 text-left">
+          <form onSubmit={solicitarRecuperacion} className="login-form-panel space-y-4 text-left">
             <p className="text-sm text-gray-600">Ingresá el correo de tu cuenta y te enviaremos un enlace para elegir una contraseña nueva.</p>
             <div className="relative">
               <span aria-hidden="true" className="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400"><Mail size={18} /></span>
@@ -105,7 +105,7 @@ const Login = ({ setSession, onCrearNegocio, errorExterno }) => {
             </button>
             <button type="button" onClick={() => { setMostrarRecuperacion(false); setError(null); setAvisoRecuperacion(''); }} className="w-full py-2 text-sm font-medium text-orange-600 hover:underline">Volver a iniciar sesión</button>
           </form>
-        ) : <form onSubmit={handleSubmit} className="space-y-4 text-left">
+        ) : <form onSubmit={handleSubmit} className="login-form-panel space-y-4 text-left">
           <div className="relative">
               <span aria-hidden="true" className="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
                 <Mail size={18} />

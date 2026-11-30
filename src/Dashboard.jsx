@@ -1692,7 +1692,7 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
 
         {/* Inyección de los Módulos Activos */}
         <main className={`pypos-main flex-1 bg-[var(--ui-canvas)] ${posPantallaCompleta ? 'overflow-hidden pb-0' : restaurantePosPantallaCompleta ? 'min-h-0 overflow-hidden pb-16 md:pb-0' : 'overflow-y-auto pb-16 md:pb-0'} ${posPantallaCompleta || restaurantePosPantallaCompleta ? '' : 'p-3 md:p-6'}`}>
-          <div key={`${vistaActiva}-${refreshKey}`} className={restaurantePosPantallaCompleta ? 'h-full min-h-0' : undefined}>
+          <div key={`${vistaActiva}-${refreshKey}`} className={`pypos-screen-enter${restaurantePosPantallaCompleta ? ' h-full min-h-0' : ''}`}>
             <Suspense fallback={<div className="p-10 text-center text-gray-500">{t('loading')}</div>}>
               {renderizarVista()}
             </Suspense>
