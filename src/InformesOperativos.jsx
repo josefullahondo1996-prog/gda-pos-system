@@ -16,6 +16,7 @@ const ESTADOS = [
 ];
 
 const moneda = (valor) => `Gs ${Math.round(Number(valor) || 0).toLocaleString('es-PY')}`;
+const numero = (valor) => Number(valor || 0).toLocaleString('es-PY', { maximumFractionDigits: 3 });
 const fechaCorta = (fecha) => {
   if (!fecha) return '—';
   const soloDia = String(fecha).match(/^(\d{4})-(\d{2})-(\d{2})$/);
