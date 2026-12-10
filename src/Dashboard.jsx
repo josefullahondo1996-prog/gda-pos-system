@@ -189,8 +189,6 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
   const [vistaActiva, setVistaActiva] = useState(soloPOS ? 'pos' : initialView);
   const [pestanaRepartidor, setPestanaRepartidor] = useState('inicio');
   const [menuExpandido, setMenuExpandido] = useState('ventas');
-  const [menuRenderizado, setMenuRenderizado] = useState('ventas');
-  const submenuTimerRef = useRef(null);
   const [cajaActual, setCajaActual] = useState(null);
   const [cargandoCaja, setCargandoCaja] = useState(true);
   const [reporteCierre, setReporteCierre] = useState(null);
@@ -387,15 +385,7 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
   // Si el sidebar está colapsado y el usuario abre un submenú, expandimos primero
   const toggleMenu = (menu) => {
     if (sidebarColapsado) setSidebarColapsado(false);
-    window.clearTimeout(submenuTimerRef.current);
-    if (menuExpandido === menu) {
-      setMenuExpandido(null);
-      // Mantener el contenido montado hasta que termine el cierre visual.
-      submenuTimerRef.current = window.setTimeout(() => setMenuRenderizado(null), 650);
-    } else {
-      setMenuRenderizado(menu);
-      setMenuExpandido(menu);
-    }
+    setMenuExpandido((actual) => actual === menu ? null : menu);
   };
 
   const acentoSubmenu = (menu) => ({
@@ -409,19 +399,16 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
     '--module-accent': acentoSubmenu(menu),
     // El menú vive dentro de una columna flex con scroll. Evitar flex-shrink
     // impide que el navegador aplaste el submenú hasta dejar visible una sola fila.
-    maxHeight: menuExpandido === menu ? '720px' : '0px',
+    maxHeight: menuExpandido === menu ? '1400px' : '0px',
     opacity: menuExpandido === menu ? 1 : 0,
-    transform: menuExpandido === menu ? 'translateY(0) scale(1)' : 'translateY(14px) scale(.985)',
+    transform: 'none',
     overflow: 'hidden',
     flexShrink: 0,
-    transition: 'max-height 620ms cubic-bezier(.3, 1.18, .5, 1), opacity 360ms ease, transform 520ms cubic-bezier(.3, 1.18, .5, 1)',
+    margin: menuExpandido === menu ? '3px 7px 7px' : '0 7px',
+    transition: 'max-height 300ms cubic-bezier(.22,1,.36,1), opacity 180ms ease, margin 260ms ease',
     pointerEvents: menuExpandido === menu ? 'auto' : 'none',
   });
 
-  useEffect(() => () => window.clearTimeout(submenuTimerRef.current), []);
-  useEffect(() => {
-    if (menuExpandido) setMenuRenderizado(menuExpandido);
-  }, [menuExpandido]);
 
   useEffect(() => {
     const path = location.pathname.toLowerCase();
@@ -1232,7 +1219,7 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
                     indicadorDesplegable('usuarios')
                   )}
                 </button>
-                {menuRenderizado === 'usuarios' && !sidebarColapsado && (
+                {!sidebarColapsado && (
                   <div aria-hidden={menuExpandido !== 'usuarios'} inert={menuExpandido !== 'usuarios' ? '' : undefined} style={estiloSubmenu('usuarios')} className="sidebar-submenu mx-1.5 flex flex-col py-1.5">
                     {puedeVerVista('usuarios') && (
                       <PermittedLink to="/usuarios" onClick={() => irA('usuarios', '/usuarios')} className={estiloSubItem('usuarios')}>{t('users')}</PermittedLink>
@@ -1254,7 +1241,7 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
                     indicadorDesplegable('contactos')
                   )}
                 </button>
-                {menuRenderizado === 'contactos' && !sidebarColapsado && (
+                {!sidebarColapsado && (
                   <div aria-hidden={menuExpandido !== 'contactos'} inert={menuExpandido !== 'contactos' ? '' : undefined} style={estiloSubmenu('contactos')} className="sidebar-submenu mx-1.5 flex flex-col rounded-b bg-[#1e1f35] py-1.5">
                     <PermittedLink to="/proveedores" onClick={() => irA('proveedores', '/proveedores')} className={estiloSubItem('proveedores')}>{t('suppliers')}</PermittedLink>
                     <PermittedLink to="/clientes" onClick={() => irA('clientes', '/clientes')} className={estiloSubItem('clientes')}>{t('customers')}</PermittedLink>
@@ -1274,7 +1261,7 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
                     indicadorDesplegable('productos')
                   )}
                 </button>
-                {menuRenderizado === 'productos' && !sidebarColapsado && (
+                {!sidebarColapsado && (
                   <div id="submenu-productos" aria-hidden={menuExpandido !== 'productos'} inert={menuExpandido !== 'productos' ? '' : undefined} style={estiloSubmenu('productos')} className="sidebar-submenu mx-1.5 flex flex-col rounded-b bg-[#1e1f35] py-1.5">
                     <PermittedLink to="/catalogo" onClick={() => irA('catalogo', '/catalogo')} className={estiloSubItem('catalogo')}>{t('productList')}</PermittedLink>
                     <PermittedLink to="/agregar_producto" onClick={() => irA('agregar_producto', '/agregar_producto')} className={estiloSubItem('agregar_producto')}>{t('addProduct')}</PermittedLink>
@@ -1314,7 +1301,7 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
                     indicadorDesplegable('compras')
                   )}
                 </button>
-                {menuRenderizado === 'compras' && !sidebarColapsado && (
+                {!sidebarColapsado && (
                   <div aria-hidden={menuExpandido !== 'compras'} inert={menuExpandido !== 'compras' ? '' : undefined} style={estiloSubmenu('compras')} className="sidebar-submenu mx-1.5 flex flex-col rounded-b bg-[#1e1f35] py-1.5">
                     <PermittedLink to="/compras" onClick={() => irA('compras', '/compras')} className={estiloSubItem('compras')}>{t('purchaseList')}</PermittedLink>
                     <PermittedLink to="/agregar_compra" onClick={() => irA('agregar_compra', '/agregar_compra')} className={estiloSubItem('agregar_compra')}>{t('addPurchase')}</PermittedLink>
@@ -1333,7 +1320,7 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
                     indicadorDesplegable('ventas')
                   )}
                 </button>
-                {menuRenderizado === 'ventas' && !sidebarColapsado && (
+                {!sidebarColapsado && (
                   <div aria-hidden={menuExpandido !== 'ventas'} inert={menuExpandido !== 'ventas' ? '' : undefined} style={estiloSubmenu('ventas')} className="sidebar-submenu mx-1.5 flex flex-col rounded-b bg-[#1e1f35] py-1.5">
                     <PermittedLink to="/todas_ventas" onClick={() => irA('todas_ventas', '/todas_ventas')} className={estiloSubItem('todas_ventas')}>{t('allSales')}</PermittedLink>
                     <PermittedLink to="/pos" aria-current={vistaActiva === 'pos' ? 'page' : undefined} onClick={() => irA('pos', '/pos')} className={estiloSubItem('pos')}>{t('pos')}</PermittedLink>
@@ -1367,7 +1354,7 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
                   <div className="flex items-center gap-3"><ArrowRightLeft size={18} strokeWidth={2} /> {!sidebarColapsado && 'Transferencias de stock'}</div>
                   {!sidebarColapsado && indicadorDesplegable('transferencias_stock')}
                 </button>
-                {menuRenderizado === 'transferencias_stock' && !sidebarColapsado && <div aria-hidden={menuExpandido !== 'transferencias_stock'} inert={menuExpandido !== 'transferencias_stock' ? '' : undefined} style={estiloSubmenu('transferencias_stock')} className="sidebar-submenu mx-1.5 flex flex-col rounded-b bg-[#1e1f35] py-1.5">
+                {!sidebarColapsado && <div aria-hidden={menuExpandido !== 'transferencias_stock'} inert={menuExpandido !== 'transferencias_stock' ? '' : undefined} style={estiloSubmenu('transferencias_stock')} className="sidebar-submenu mx-1.5 flex flex-col rounded-b bg-[#1e1f35] py-1.5">
                   <PermittedLink to="/transferencias-stock" onClick={() => irA('transferencias_stock', '/transferencias-stock')} className={estiloSubItem('transferencias_stock', '/transferencias-stock')}>Listar transferencias</PermittedLink>
                   <PermittedLink to="/transferencias-stock/nuevo" onClick={() => irA('transferencias_stock', '/transferencias-stock/nuevo')} className={estiloSubItem('', '/transferencias-stock/nuevo')}>Agregar transferencia</PermittedLink>
                 </div>}
@@ -1380,7 +1367,7 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
                   <div className="flex items-center gap-3"><ClipboardCheck size={18} strokeWidth={2} /> {!sidebarColapsado && 'Control de stock'}</div>
                   {!sidebarColapsado && indicadorDesplegable('control_stock')}
                 </button>
-                {menuRenderizado === 'control_stock' && !sidebarColapsado && <div aria-hidden={menuExpandido !== 'control_stock'} inert={menuExpandido !== 'control_stock' ? '' : undefined} style={estiloSubmenu('control_stock')} className="sidebar-submenu mx-1.5 flex flex-col rounded-b bg-[#1e1f35] py-1.5">
+                {!sidebarColapsado && <div aria-hidden={menuExpandido !== 'control_stock'} inert={menuExpandido !== 'control_stock' ? '' : undefined} style={estiloSubmenu('control_stock')} className="sidebar-submenu mx-1.5 flex flex-col rounded-b bg-[#1e1f35] py-1.5">
                   <PermittedLink to="/control-stock" onClick={() => irA('ajustes_stock', '/control-stock')} className={estiloSubItem('ajustes_stock', '/control-stock')}>Listar controles de stock</PermittedLink>
                   <PermittedLink to="/control-stock/nuevo" onClick={() => irA('ajustes_stock', '/control-stock/nuevo')} className={estiloSubItem('', '/control-stock/nuevo')}>Nuevo control de stock</PermittedLink>
                 </div>}
@@ -1396,7 +1383,7 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
                     indicadorDesplegable('gastos')
                   )}
                 </button>
-                {menuRenderizado === 'gastos' && !sidebarColapsado && (
+                {!sidebarColapsado && (
                   <div aria-hidden={menuExpandido !== 'gastos'} inert={menuExpandido !== 'gastos' ? '' : undefined} style={estiloSubmenu('gastos')} className="sidebar-submenu mx-1.5 flex flex-col rounded-b bg-[#1e1f35] py-1.5">
                     <PermittedLink to="/gastos" onClick={() => irA('gastos', '/gastos')} className={estiloSubItem('gastos')}>{t('expenseList')}</PermittedLink>
                     <PermittedLink to="/gastos/agregar" onClick={() => irA('agregar_gasto', '/gastos/agregar')} className={estiloSubItem('agregar_gasto')}>{t('addExpense')}</PermittedLink>
@@ -1415,7 +1402,7 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
                     indicadorDesplegable('caja_banco')
                   )}
                 </button>
-                {menuRenderizado === 'caja_banco' && !sidebarColapsado && (
+                {!sidebarColapsado && (
                   <div aria-hidden={menuExpandido !== 'caja_banco'} inert={menuExpandido !== 'caja_banco' ? '' : undefined} style={estiloSubmenu('caja_banco')} className="sidebar-submenu mx-1.5 flex flex-col rounded-b bg-[#1e1f35] py-1.5">
                     <PermittedLink to="/cajas" onClick={() => irA('cajas', '/cajas')} className={estiloSubItem('cajas')}>{t('cashRegisters')}</PermittedLink>
                     <PermittedLink to="/informe-caja-pago" onClick={() => irA('informe_caja-pago', '/informe-caja-pago')} className={estiloSubItem('informe_caja_pago')}>{t('paymentReport')}</PermittedLink>
@@ -1431,7 +1418,7 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
                   <div className="flex items-center gap-3"><BarChart3 size={18} strokeWidth={2} /> {!sidebarColapsado && t('reports')}</div>
                   {!sidebarColapsado && indicadorDesplegable('informes')}
                 </button>
-                {menuRenderizado === 'informes' && !sidebarColapsado && <div aria-hidden={menuExpandido !== 'informes'} inert={menuExpandido !== 'informes' ? '' : undefined} style={estiloSubmenu('informes')} className="sidebar-submenu mx-1.5 flex flex-col rounded-b bg-[#1e1f35] py-1.5">
+                {!sidebarColapsado && <div aria-hidden={menuExpandido !== 'informes'} inert={menuExpandido !== 'informes' ? '' : undefined} style={estiloSubmenu('informes')} className="sidebar-submenu mx-1.5 flex flex-col rounded-b bg-[#1e1f35] py-1.5">
                   <PermittedLink to="/ganancias_perdidas" onClick={() => irA('ganancias_perdidas', '/ganancias_perdidas')} className={estiloSubItem('', '/ganancias_perdidas')}>Ganancias y Pérdidas</PermittedLink>
                   <PermittedLink to="/informes/compras-ventas" onClick={() => irA('informes_micdepos', '/informes/compras-ventas')} className={estiloSubItem('', '/informes/compras-ventas')}>Compras y Ventas</PermittedLink>
                   <PermittedLink to="/informes/iva" onClick={() => irA('informes_operativos', '/informes/iva')} className={estiloSubItem('', '/informes/iva')}>Informe Fiscal (IVA)</PermittedLink>
@@ -1473,7 +1460,7 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
                   <div className="flex items-center gap-3"><UtensilsCrossed size={18} strokeWidth={2} /> {!sidebarColapsado && 'Restaurante'}</div>
                   {!sidebarColapsado && indicadorDesplegable('restaurante')}
                 </button>
-                {menuRenderizado === 'restaurante' && !sidebarColapsado && <div aria-hidden={menuExpandido !== 'restaurante'} inert={menuExpandido !== 'restaurante' ? '' : undefined} style={estiloSubmenu('restaurante')} className="sidebar-submenu mx-1.5 flex flex-col rounded-b bg-[#1e1f35] py-1.5">
+                {!sidebarColapsado && <div aria-hidden={menuExpandido !== 'restaurante'} inert={menuExpandido !== 'restaurante' ? '' : undefined} style={estiloSubmenu('restaurante')} className="sidebar-submenu mx-1.5 flex flex-col rounded-b bg-[#1e1f35] py-1.5">
                   <PermittedLink to="/restaurante/pos" onClick={() => irA('restaurante', '/restaurante/pos')} className={estiloSubItem('restaurante', '/restaurante/pos')}>POS Restaurante · Comanda</PermittedLink>
                   <PermittedLink to="/restaurante/mapa" onClick={() => irA('restaurante', '/restaurante/mapa')} className={estiloSubItem('restaurante', '/restaurante/mapa')}>Mapa de mesas</PermittedLink>
                   <PermittedLink to="/restaurante/pedidos" onClick={() => irA('restaurante', '/restaurante/pedidos')} className={estiloSubItem('restaurante', '/restaurante/pedidos')}>Pedidos en cocina</PermittedLink>
@@ -1502,7 +1489,7 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
                   indicadorDesplegable('configuraciones')
                 )}
               </button>
-              {menuRenderizado === 'configuraciones' && !sidebarColapsado && (
+              {!sidebarColapsado && (
                 <div aria-hidden={menuExpandido !== 'configuraciones'} inert={menuExpandido !== 'configuraciones' ? '' : undefined} style={estiloSubmenu('configuraciones')} className="sidebar-submenu mx-1.5 flex flex-col rounded-b bg-[#1e1f35] py-1.5">
                   <PermittedLink to="/config_empresa" onClick={() => irA('config_empresa', '/config_empresa')} className={estiloSubItem('config_empresa')}>{t('companySettings')}</PermittedLink>
                     <PermittedLink to="/ubicaciones_comerciales" onClick={() => irA('ubicaciones_comerciales', '/ubicaciones_comerciales')} className={estiloSubItem('ubicaciones_comerciales')}>{t('commercialLocations')}</PermittedLink>

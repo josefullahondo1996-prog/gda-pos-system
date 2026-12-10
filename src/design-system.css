@@ -140,7 +140,6 @@
   background: #222228;
   box-shadow: inset 0 40px 40px -32px rgb(255 255 255 / 20%), inset 0 8px 12px rgb(255 255 255 / 12%), 0 12px 28px rgb(0 0 0 / 18%);
   transform-origin: top center;
-  will-change: max-height, opacity, transform;
 }
 .pypos-topbar { background: #fff; box-shadow: none; backdrop-filter: none; }
 .pypos-nav-item { isolation: isolate; }
@@ -187,7 +186,6 @@
 .pypos-nav-active::before {
   transform: scaleX(1) scaleY(1);
   opacity: 1;
-  animation: pypos-nav-pill-in 420ms cubic-bezier(.22, 1, .36, 1);
 }
 .pypos-nav-inactive:hover::before {
   background: #f1f3f6;
@@ -246,21 +244,6 @@
   background: color-mix(in srgb, var(--module-accent, #8b9099) 21%, #222228);
   color: #fff;
 }
-.pypos-sidebar .sidebar-submenu[aria-hidden="false"] > a {
-  animation: pypos-module-row-in 460ms cubic-bezier(.3, 1.18, .5, 1) both;
-}
-.pypos-sidebar .sidebar-submenu[aria-hidden="false"] > a:nth-child(2) { animation-delay: 45ms; }
-.pypos-sidebar .sidebar-submenu[aria-hidden="false"] > a:nth-child(3) { animation-delay: 90ms; }
-.pypos-sidebar .sidebar-submenu[aria-hidden="false"] > a:nth-child(4) { animation-delay: 135ms; }
-.pypos-sidebar .sidebar-submenu[aria-hidden="false"] > a:nth-child(n + 5) { animation-delay: 180ms; }
-@keyframes pypos-module-row-in {
-  0% { opacity: 0; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--module-accent, #8b9099) 35%, transparent)); transform: translateY(14px); }
-  100% { opacity: 1; filter: drop-shadow(0 0 0 transparent); transform: translateY(0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pypos-sidebar .sidebar-submenu[aria-hidden="false"] > a { animation: none; }
-}
-
 /* Entrada sutil para cada módulo montado en el área de trabajo del Dashboard. */
 .pypos-screen-enter { animation: pypos-screen-open 420ms cubic-bezier(.3, 1.18, .5, 1) both; }
 @keyframes pypos-screen-open {
@@ -317,11 +300,6 @@
 }
 .pypos-mobile-nav > button[class*="text-gray-500"] {
   background: transparent;
-}
-
-@keyframes pypos-nav-pill-in {
-  0% { transform: translateX(-9px) scaleX(.72) scaleY(.82); opacity: 0; }
-  100% { transform: translateX(0) scaleX(1) scaleY(1); opacity: 1; }
 }
 
 .login-page { isolation: auto; overflow: auto; background: var(--ds-canvas); }

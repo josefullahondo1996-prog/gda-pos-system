@@ -92,7 +92,7 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
   const stockEnSucursal = (producto) => {
     if (ubicacionActivaId) {
       const stockUbicacion = mapaStockUbicacion[producto.id]?.[ubicacionActivaId];
-      if (stockUbicacion !== undefined && stockUbicacion !== null && Number(stockUbicacion) > 0) {
+      if (stockUbicacion !== undefined && stockUbicacion !== null) {
         return Number(stockUbicacion);
       }
     }

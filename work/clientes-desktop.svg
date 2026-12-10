@@ -1,0 +1,180 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1652" height="865" viewBox="0 0 1652 865" role="img" aria-labelledby="title desc">
+  <title id="title">Clientes — recreación de escritorio</title>
+  <desc id="desc">Recreación editable de la pantalla de clientes mostrada en la referencia, con filtros, barra de herramientas y tabla de contactos.</desc>
+  <defs>
+    <filter id="panel-shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.10"/>
+    </filter>
+    <clipPath id="table-clip"><rect x="39" y="469" width="1579" height="396"/></clipPath>
+    <style>
+      .font { font-family: Inter, Arial, sans-serif; }
+      .primary { fill: #0f172a; }
+      .muted { fill: #7b8490; }
+      .panel { fill: #ffffff; stroke: #e2e8f0; stroke-width: 1; }
+      .soft-header { fill: #f8fafc; }
+      .cell-rule { stroke: #edf1f5; stroke-width: 1; }
+      .table-head { fill: #64748b; font-size: 12px; font-weight: 700; letter-spacing: .25px; }
+      .cell-text { fill: #182338; font-size: 14px; font-weight: 400; }
+      .control-text { fill: #59616d; font-size: 16px; font-weight: 400; }
+    </style>
+  </defs>
+
+  <g id="background"><rect width="1652" height="865" fill="#ffffff"/></g>
+
+  <g id="page-heading" class="font">
+    <text x="27" y="45" class="primary" font-size="24" font-weight="700">Clientes</text>
+    <text x="130" y="45" class="muted" font-size="16" font-weight="500">Administra tus Clientes</text>
+  </g>
+
+  <g id="filters-panel" class="font" filter="url(#panel-shadow)">
+    <rect class="panel" x="18" y="75" width="1620" height="217" rx="9"/>
+    <path d="M27 75h1602a9 9 0 0 1 9 9v40H18V84a9 9 0 0 1 9-9z" class="soft-header"/>
+    <path d="M18 124.5h1620" stroke="#e2e8f0"/>
+    <g id="filters-title" fill="#3b8fbd">
+      <path d="M39 91h16l-6.2 7.1v5.3l-3.8 2v-7.3z"/>
+      <text x="58" y="105" font-size="16" font-weight="700" fill="#3b8fbd">Filtros</text>
+    </g>
+    <g id="filter-column-credit">
+      <rect x="54" y="143" width="22" height="22" fill="#fff" stroke="#d7d2cc"/>
+      <text x="90" y="159" class="primary" font-size="16" font-weight="700">Créditos otorgados</text>
+      <text x="54" y="202" class="primary" font-size="16" font-weight="600">No tiene venta de:</text>
+      <rect x="54" y="214" width="365" height="44" fill="#fff" stroke="#d7e0ec"/>
+      <text x="75" y="242" class="control-text">Seleccione</text>
+      <path d="m404 232 5 5 5-5" fill="none" stroke="#58616d" stroke-width="2"/>
+    </g>
+    <g id="filter-column-returns">
+      <rect x="449" y="143" width="22" height="22" fill="#fff" stroke="#d7d2cc"/>
+      <text x="485" y="159" class="primary" font-size="16" font-weight="700">Devolución de Venta</text>
+      <text x="449" y="202" class="primary" font-size="16" font-weight="600">Grupo de clientes:</text>
+      <rect x="449" y="214" width="365" height="44" fill="#fff" stroke="#d7e0ec"/>
+      <text x="470" y="242" class="control-text">Ninguna</text>
+      <path d="m799 232 5 5 5-5" fill="none" stroke="#58616d" stroke-width="2"/>
+    </g>
+    <g id="filter-column-advance-balance">
+      <rect x="844" y="143" width="22" height="22" fill="#fff" stroke="#d7d2cc"/>
+      <text x="880" y="159" class="primary" font-size="16" font-weight="700">Saldo de anticipos</text>
+      <text x="844" y="202" class="primary" font-size="16" font-weight="600">Vendedor:</text>
+      <rect x="844" y="214" width="364" height="44" rx="6" fill="#fff" stroke="#d7e0ec"/>
+      <text x="860" y="242" class="primary" font-size="16" font-weight="400">Ninguna</text>
+      <path d="m1185 237 4 5 4-5z" fill="#8b929a"/>
+    </g>
+    <g id="filter-column-opening-balance">
+      <rect x="1238" y="143" width="22" height="22" fill="#fff" stroke="#d7d2cc"/>
+      <text x="1274" y="159" class="primary" font-size="16" font-weight="700">Saldo inicial</text>
+      <text x="1238" y="202" class="primary" font-size="16" font-weight="600">Estado:</text>
+      <rect x="1238" y="214" width="365" height="44" fill="#fff" stroke="#d7e0ec"/>
+      <text x="1259" y="242" class="control-text">Ninguna</text>
+      <path d="m1588 232 5 5 5-5" fill="none" stroke="#58616d" stroke-width="2"/>
+    </g>
+  </g>
+
+  <g id="clients-panel" class="font" filter="url(#panel-shadow)">
+    <rect class="panel" x="18" y="322" width="1620" height="543" rx="9"/>
+    <path d="M27 322h1602a9 9 0 0 1 9 9v44H18v-44a9 9 0 0 1 9-9z" class="soft-header"/>
+    <path d="M18 375.5h1620" stroke="#e2e8f0"/>
+    <text x="39" y="353" class="primary" font-size="16" font-weight="700">Todos sus Clientes</text>
+    <g id="add-client-button">
+      <rect x="1523" y="332" width="95" height="35" rx="6" fill="#ff6600"/>
+      <path d="M1542 350h12m-6-6v12" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+      <text x="1558" y="354" fill="#fff" font-size="14" font-weight="700">Añadir</text>
+    </g>
+  </g>
+
+  <g id="table-toolbar" class="font">
+    <text x="61" y="420" class="primary" font-size="14">Mostrar</text>
+    <rect x="117" y="394" width="75" height="44" fill="#fff" stroke="#d7e0ec"/>
+    <text x="138" y="421" class="control-text">10</text>
+    <path d="m176 412 4 4 4-4" fill="none" stroke="#58616d" stroke-width="1.7"/>
+    <text x="197" y="420" class="primary" font-size="14">entradas</text>
+
+    <g id="export-csv-button">
+      <rect x="372" y="394" width="151" height="36" rx="6" fill="#f4f4f5" stroke="#d4d4d8"/>
+      <path d="M389 403h8l4 4v13h-12zM397 403v5h4m-10 5h6m-6 3h6" fill="none" stroke="#52525b" stroke-width="1.4"/>
+      <text x="405" y="417" fill="#52525b" font-size="14" font-weight="500">Exportar a CSV</text>
+    </g>
+    <g id="export-excel-button">
+      <rect x="523" y="394" width="159" height="36" rx="6" fill="#f4f4f5" stroke="#bdbdc2"/>
+      <path d="M540 403h8l4 4v13h-12zM548 403v5h4m-10 1 5 8m0-8-5 8" fill="none" stroke="#52525b" stroke-width="1.4"/>
+      <text x="556" y="417" fill="#40454d" font-size="14" font-weight="500">Exportar a Excel</text>
+    </g>
+    <g id="print-button">
+      <rect x="682" y="394" width="106" height="36" rx="6" fill="#f4f4f5" stroke="#d4d4d8"/>
+      <path d="M710 405h10v5h-10zm-2 5h14v6h-3v4h-8v-4h-3zM710 417h8" fill="none" stroke="#52525b" stroke-width="1.5"/>
+      <text x="729" y="417" fill="#52525b" font-size="14" font-weight="500">Imprimir</text>
+    </g>
+    <g id="column-visibility-button">
+      <rect x="788" y="394" width="214" height="36" rx="6" fill="#f4f4f5" stroke="#d4d4d8"/>
+      <rect x="807" y="405" width="13" height="13" fill="none" stroke="#52525b" stroke-width="1.5"/>
+      <path d="M812 405v13m4-13v13" stroke="#52525b" stroke-width="1.2"/>
+      <text x="827" y="417" fill="#52525b" font-size="14" font-weight="500">Visibilidad de columnas</text>
+    </g>
+    <g id="export-pdf-button">
+      <rect x="1002" y="394" width="149" height="36" rx="6" fill="#f4f4f5" stroke="#d4d4d8"/>
+      <path d="M1019 403h8l4 4v13h-12zM1027 403v5h4" fill="none" stroke="#52525b" stroke-width="1.4"/>
+      <text x="1035" y="417" fill="#52525b" font-size="14" font-weight="500">Exportar a PDF</text>
+    </g>
+    <g id="search-field">
+      <rect x="1369" y="394" width="249" height="40" rx="17" fill="#fff" stroke="#d7e0ec"/>
+      <text x="1386" y="420" fill="#9aa0a6" font-size="16">Buscar ...</text>
+    </g>
+  </g>
+
+  <g id="clients-table" class="font">
+    <rect x="39" y="469" width="1579" height="396" fill="#fff" stroke="#e2e8f0"/>
+    <rect x="39" y="469" width="1579" height="95" fill="#f8fafc"/>
+    <g id="table-column-rules" class="cell-rule">
+      <path d="M177 469v396M285 469v396M406 469v396M536 469v396M778 469v396M896 469v396M1004 469v396M1107 469v396M1212 469v396M1317 469v396M1429 469v396M1521 469v396"/>
+      <path d="M39 564.5h1579M39 629.5h1579M39 693.5h1579M39 758.5h1579M39 823.5h1579"/>
+    </g>
+    <g id="table-row-fills">
+      <rect x="39" y="564" width="1579" height="65" fill="#fafafa"/>
+      <rect x="39" y="693" width="1579" height="65" fill="#fafafa"/>
+      <rect x="39" y="823" width="1579" height="65" fill="#fafafa"/>
+    </g>
+    <g id="table-headers" class="table-head">
+      <text x="56" y="547">ACCIÓN</text>
+      <text x="194" y="528"><tspan x="194">CÓDIGO DE</tspan><tspan x="194" dy="17">CONTACTO</tspan></text>
+      <text x="301" y="528"><tspan x="301">NOMBRE DE</tspan><tspan x="301" dy="17">LA EMPRESA</tspan></text>
+      <text x="423" y="547">NOMBRE</text>
+      <text x="551" y="547">EMAIL</text>
+      <text x="795" y="528"><tspan x="795">DOCUMENTO</tspan><tspan x="795" dy="17">N.°</tspan></text>
+      <text x="912" y="528"><tspan x="912">LÍMITE DE</tspan><tspan x="912" dy="17">CRÉDITO</tspan></text>
+      <text x="1019" y="510"><tspan x="1019">TÉRMINO</tspan><tspan x="1019" dy="17">DE PAGO</tspan><tspan x="1019" dy="17">(CRÉDITO)</tspan></text>
+      <text x="1122" y="528"><tspan x="1122">SALDO</tspan><tspan x="1122" dy="17">INICIAL</tspan></text>
+      <text x="1228" y="528"><tspan x="1228">SALDO DE</tspan><tspan x="1228" dy="17">ANTICIPOS</tspan></text>
+      <text x="1333" y="547">AÑADIDO</text>
+      <text x="1445" y="510"><tspan x="1445">GRUPO</tspan><tspan x="1445" dy="17">DE</tspan><tspan x="1445" dy="17">CLIENTES</tspan></text>
+      <text x="1538" y="547">DIRECCIÓN</text>
+      <g fill="#cbd5e1">
+        <path d="m270 535 5-7 5 7zM270 540l5 7 5-7zM390 535l5-7 5 7zM390 540l5 7 5-7zM519 535l5-7 5 7zM519 540l5 7 5-7zM760 535l5-7 5 7zM760 540l5 7 5-7zM878 535l5-7 5 7zM878 540l5 7 5-7zM986 535l5-7 5 7zM986 540l5 7 5-7zM1089 535l5-7 5 7zM1089 540l5 7 5-7zM1194 535l5-7 5 7zM1194 540l5 7 5-7zM1299 535l5-7 5 7zM1299 540l5 7 5-7zM1411 535l5-7 5 7zM1411 540l5 7 5-7zM1503 535l5-7 5 7zM1503 540l5 7 5-7z"/>
+      </g>
+    </g>
+    <g id="table-rows" clip-path="url(#table-clip)">
+      <g id="client-row-1" class="cell-text">
+        <g id="row-1-action"><rect x="56" y="577" width="105" height="34" rx="6" fill="#11cdef"/><text x="73" y="599" fill="#fff" font-size="14" font-weight="600">Acciones</text><path d="m143 591 5 5 5-5" fill="none" stroke="#fff" stroke-width="1.5"/></g>
+        <text x="194" y="592">C00716</text><text x="423" y="592"><tspan x="423">Luis Ricardo</tspan><tspan x="423" dy="19">Cabral Ruiz</tspan></text>
+        <text x="795" y="592">3344892-2</text><text x="912" y="592">Sin límite</text><text x="1122" y="592">0 Gs</text><text x="1228" y="592">0 Gs</text><text x="1333" y="592">04/12/2026</text><text x="1538" y="592"><tspan x="1538">SIN DIREC</tspan><tspan x="1538" dy="19">Paraguay,</tspan></text>
+      </g>
+      <g id="client-row-2" class="cell-text">
+        <g id="row-2-action"><rect x="56" y="642" width="105" height="34" rx="6" fill="#11cdef"/><text x="73" y="664" fill="#fff" font-size="14" font-weight="600">Acciones</text><path d="m143 656 5 5 5-5" fill="none" stroke="#fff" stroke-width="1.5"/></g>
+        <text x="194" y="657">C00715</text><text x="423" y="657"><tspan x="423">Saturnino</tspan><tspan x="423" dy="19">Olmedo Rolon</tspan></text>
+        <text x="912" y="657">Sin límite</text><text x="1122" y="657">0 Gs</text><text x="1228" y="657">0 Gs</text><text x="1333" y="657">04/12/2026</text><text x="1538" y="657"><tspan x="1538">SIN DIREC</tspan><tspan x="1538" dy="19">Paraguay,</tspan></text>
+      </g>
+      <g id="client-row-3" class="cell-text">
+        <g id="row-3-action"><rect x="56" y="706" width="105" height="34" rx="6" fill="#11cdef"/><text x="73" y="728" fill="#fff" font-size="14" font-weight="600">Acciones</text><path d="m143 720 5 5 5-5" fill="none" stroke="#fff" stroke-width="1.5"/></g>
+        <text x="194" y="721">C00714</text><text x="423" y="721"><tspan x="423">Juan Pablo</tspan><tspan x="423" dy="19">Larramendia</tspan></text>
+        <text x="912" y="721">Sin límite</text><text x="1122" y="721">0 Gs</text><text x="1228" y="721">0 Gs</text><text x="1333" y="721">04/12/2026</text><text x="1538" y="721"><tspan x="1538">SIN DIREC</tspan><tspan x="1538" dy="19">Paraguay,</tspan></text>
+      </g>
+      <g id="client-row-4" class="cell-text">
+        <g id="row-4-action"><rect x="56" y="771" width="105" height="34" rx="6" fill="#11cdef"/><text x="73" y="793" fill="#fff" font-size="14" font-weight="600">Acciones</text><path d="m143 785 5 5 5-5" fill="none" stroke="#fff" stroke-width="1.5"/></g>
+        <text x="194" y="786">C00713</text><text x="423" y="786">Derlis Almada</text>
+        <text x="912" y="786">Sin límite</text><text x="1122" y="786">0 Gs</text><text x="1228" y="786">0 Gs</text><text x="1333" y="786">03/12/2026</text><text x="1538" y="786"><tspan x="1538">SIN DIREC</tspan><tspan x="1538" dy="19">Paraguay,</tspan></text>
+      </g>
+      <g id="client-row-5" class="cell-text">
+        <g id="row-5-action"><rect x="56" y="836" width="105" height="34" rx="6" fill="#11cdef"/><text x="73" y="858" fill="#fff" font-size="14" font-weight="600">Acciones</text><path d="m143 850 5 5 5-5" fill="none" stroke="#fff" stroke-width="1.5"/></g>
+        <text x="194" y="851">C00712</text><text x="301" y="851"><tspan x="301">Cuerpo De</tspan><tspan x="301" dy="18">Repuestos</tspan></text><text x="423" y="851"><tspan x="423">Cuerpo de</tspan><tspan x="423" dy="18">Repuestos De...</tspan></text>
+        <text x="795" y="851">80013308-0</text><text x="912" y="851">Sin límite</text><text x="1122" y="851">0 Gs</text><text x="1228" y="851">0 Gs</text><text x="1333" y="851">03/12/2026</text>
+      </g>
+    </g>
+  </g>
+</svg>

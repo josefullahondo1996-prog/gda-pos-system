@@ -468,6 +468,7 @@ export default function Clientes() {
       const resultado = await registrarPagoCliente({
         empresaId,
         clienteId: clienteLibroMayor?.id || null,
+        ventaId: ventaPagar.id,
         monto,
         metodoPago: metodoPagoVenta,
         nota: notaPagoVenta,
@@ -479,7 +480,7 @@ export default function Clientes() {
 
       sonidoExito();
       if (Number(resultado?.monto_sin_aplicar) > 0) {
-        alert(`Pago registrado y aplicado a las facturas pendientes. ${formatGs(resultado.monto_sin_aplicar)} quedaron como crédito sin aplicar.`);
+        alert(`Pago registrado. ${formatGs(resultado.monto_sin_aplicar)} quedaron como saldo sin aplicar a esta factura.`);
       }
       setVentaPagar(null);
       await cargarPagos();
@@ -523,19 +524,22 @@ export default function Clientes() {
 
       const saldoPendienteVentas = ventasDelClienteConSaldo.reduce((acc, v) => acc + v.saldoActual, 0);
       const pagoRealizadoVentas = ventasDelClienteConSaldo.reduce((acc, v) => acc + v.montoPagadoActual, 0);
-      const creditoOtorgado = saldoPendienteVentas; // ya es el saldo real, no hace falta restar nada más
 
-      // Cuánto de los pagos manuales (Acciones -> Pagar) efectivamente se aplicó a
-      // alguna venta, comparando el saldo original de cada venta (Total - pago del
-      // momento de la venta, que nunca se toca) contra su saldo actual ya real.
-      const totalManualAplicado = ventasDelClienteConSaldo.reduce((acc, v) => {
-        const saldoOriginalVenta = Math.max(0, (Number(v.total) || 0) - (Number(v.monto_pagado) || 0));
-        return acc + Math.max(0, saldoOriginalVenta - v.saldoActual);
-      }, 0);
-      // Lo que sobró de pagos manuales sin poder aplicarse a ninguna venta
-      // (el cliente pagó más de lo que debía) es crédito real a favor.
-      const creditoAFavor = Math.max(0, pagoRealizadoManual - totalManualAplicado);
-      const pagoRealizado = pagoRealizadoVentas + creditoAFavor;
+      // El registro de aplicaciones es la fuente para separar los pagos ya
+      // descontados de facturas de los cobros que reducen el saldo de apertura.
+      const totalManualAplicado = aplicacionesCliente.reduce(
+        (total, aplicacion) => total + (Number(aplicacion.monto_aplicado) || 0),
+        0
+      );
+      // Los pagos que no se asignaron a una factura reducen primero el saldo de
+      // apertura. Así los saldos importados también bajan cuando se cobra.
+      const pagosSinAplicar = Math.max(0, pagoRealizadoManual - totalManualAplicado);
+      const saldoAperturaOriginal = Number(c.saldo_apertura) || 0;
+      const saldoAperturaPendiente = Math.max(0, saldoAperturaOriginal - pagosSinAplicar);
+      const saldoNetoCuenta = saldoAperturaOriginal + saldoPendienteVentas - pagosSinAplicar;
+      const creditoOtorgado = Math.max(0, saldoNetoCuenta);
+      const creditoAFavor = Math.max(0, -saldoNetoCuenta);
+      const pagoRealizado = pagoRealizadoVentas + pagosSinAplicar;
 
       // Tu sistema todavía no registra devoluciones de venta, así que esta columna
       // queda en 0 hasta que armemos esa función. La dejo lista para conectar.
@@ -547,6 +551,7 @@ export default function Clientes() {
         pagoRealizadoManual,
         creditoOtorgado,
         creditoAFavor,
+        saldoAperturaPendiente,
         totalFacturado,
         devolucionVencida,
         ventasDelCliente: ventasDelClienteConSaldo,
@@ -1059,8 +1064,17 @@ export default function Clientes() {
       });
 
       sonidoExito();
-      if (Number(resultado?.monto_sin_aplicar) > 0) {
-        alert(`Pago registrado y aplicado a las facturas pendientes. ${formatGs(resultado.monto_sin_aplicar)} quedaron como crédito sin aplicar.`);
+      const montoAplicado = Number(resultado?.monto_aplicado) || 0;
+      const montoSinAplicar = Number(resultado?.monto_sin_aplicar) || 0;
+      const aplicadoASaldoInicial = Math.min(montoSinAplicar, Number(clientePagar.saldoAperturaPendiente) || 0);
+      const creditoRestante = Math.max(0, montoSinAplicar - aplicadoASaldoInicial);
+      if (montoSinAplicar > 0) {
+        const detalle = [
+          montoAplicado > 0 ? `${formatGs(montoAplicado)} aplicado a facturas` : null,
+          aplicadoASaldoInicial > 0 ? `${formatGs(aplicadoASaldoInicial)} descontado del saldo inicial` : null,
+          creditoRestante > 0 ? `${formatGs(creditoRestante)} queda como saldo a favor` : null,
+        ].filter(Boolean).join('; ');
+        alert(`Pago registrado. ${detalle || 'El saldo de la cuenta fue actualizado.'}`);
       }
       setClientePagar(null);
       await cargarPagos();
@@ -1793,9 +1807,9 @@ export default function Clientes() {
                 <div className="bg-gray-50 border border-gray-100 rounded-lg p-3 text-xs leading-relaxed">
                   <p><span className="font-bold text-gray-700">Venta total:</span> {formatGs(clientePagar.totalFacturado)}</p>
                   <p><span className="font-bold text-gray-700">Total pagado:</span> {formatGs(clientePagar.pagoRealizado)}</p>
-                  <p><span className="font-bold text-gray-700">Venta total debida:</span> {formatGs(clientePagar.creditoOtorgado)}</p>
+                  <p><span className="font-bold text-gray-700">Deuda pendiente total:</span> {formatGs(clientePagar.creditoOtorgado)}</p>
                   <p><span className="font-bold text-gray-700">Crédito a favor:</span> {formatGs(clientePagar.creditoAFavor)}</p>
-                  <p><span className="font-bold text-gray-700">Saldo inicial pendiente:</span> {formatGs(clientePagar.saldo_apertura)}</p>
+                  <p><span className="font-bold text-gray-700">Saldo inicial pendiente:</span> {formatGs(clientePagar.saldoAperturaPendiente)}</p>
                 </div>
               </div>
 
