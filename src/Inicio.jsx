@@ -122,6 +122,7 @@ const Inicio = ({ perfilUsuario, accionInicial }) => {
   const [hayDetalleVentas, setHayDetalleVentas] = useState(true);
   const [hayCaducidad, setHayCaducidad] = useState(true);
   const [cajasAbiertas, setCajasAbiertas] = useState([]);
+  const [errorConsultaCajas, setErrorConsultaCajas] = useState(false);
   const [ubicacionesMapa, setUbicacionesMapa] = useState({});
 
   const [tabActiva, setTabActiva] = useState('cobrar');
@@ -444,7 +445,13 @@ const Inicio = ({ perfilUsuario, accionInicial }) => {
         setCompras(rc.data || []);
         setProductos(rp.data || []);
         setDetalleVentas(rd.data || []);
-        setCajasAbiertas(rcajas.data || []);
+        if (rcajas.error) {
+          console.error('Error al consultar las cajas abiertas del panel:', rcajas.error);
+          setErrorConsultaCajas(true);
+        } else {
+          setErrorConsultaCajas(false);
+          setCajasAbiertas(rcajas.data || []);
+        }
         setUbicacionesMapa(Object.fromEntries((rubic.data || []).map((u) => [u.id, u.nombre])));
         if (rd.error) setHayDetalleVentas(false);
         setHayCaducidad((rp.data || []).some((p) => p.fecha_vencimiento));
@@ -481,8 +488,14 @@ const Inicio = ({ perfilUsuario, accionInicial }) => {
     const actualizarCajasEnVivo = async () => {
       let q = supabase.from('caja_registros').select('id, estado, fecha_apertura, ubicacion_id, usuario').eq('empresa_id', empresaId).eq('estado', 'Abierta');
       if (filtroUbicacion) q = q.eq('ubicacion_id', filtroUbicacion);
-      const { data: cajas } = await q;
+      const { data: cajas, error: errorCajas } = await q;
       if (cancelado) return;
+      if (errorCajas) {
+        console.error('Error al actualizar cajas abiertas en vivo:', errorCajas);
+        setErrorConsultaCajas(true);
+        return;
+      }
+      setErrorConsultaCajas(false);
       setCajasAbiertas(cajas || []);
 
       // Traemos también las ventas de esas cajas puntuales, para que
@@ -1124,7 +1137,7 @@ const Inicio = ({ perfilUsuario, accionInicial }) => {
         </div>
 
         {/* CAJAS ABIERTAS: solo se muestra mientras haya cajas activas */}
-        {cajasAbiertasConDatos.length > 0 && (
+        {(cajasAbiertasConDatos.length > 0 || errorConsultaCajas) && (
         <div className="min-h-[204px] bg-teal-50/70 p-5 rounded-2xl shadow-sm border-y border-r border-slate-100 border-l-4 border-l-teal-400 mb-4">
           <h3 className="font-bold text-base text-slate-800 mb-2 flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block animate-pulse" />
@@ -1132,6 +1145,11 @@ const Inicio = ({ perfilUsuario, accionInicial }) => {
             <span className="bg-teal-100 text-teal-700 text-xs font-bold px-2.5 py-0.5 rounded-full">{cajasAbiertasConDatos.length}</span>
           </h3>
           <p className="text-[11px] text-slate-500 mb-2">{t('autoRefresh')}</p>
+          {errorConsultaCajas && (
+            <div role="alert" className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              No se pudieron consultar las cajas abiertas. Revisá que Supabase permita leer <code>caja_registros</code> para esta empresa; puede ser una política RLS.
+            </div>
+          )}
           <div
             className="grid gap-3"
             style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))' }}
