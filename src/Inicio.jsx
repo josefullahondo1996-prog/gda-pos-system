@@ -1152,7 +1152,7 @@ const Inicio = ({ perfilUsuario, accionInicial }) => {
           )}
           <div className="flex flex-wrap items-stretch justify-start gap-3">
               {cajasAbiertasConDatos.map((caja) => (
-                <div key={caja.id} className="min-h-[148px] w-full max-w-[350px] flex-none min-w-0 border border-slate-100 bg-white rounded-xl p-4 shadow-sm">
+                <div key={caja.id} className="min-h-[205px] w-full max-w-[300px] flex-none min-w-0 border border-slate-100 bg-white rounded-xl p-4 shadow-sm">
                   <p className="font-bold text-slate-800 text-sm flex items-center gap-1.5">
                     <span className="text-emerald-600">👤</span> {caja.usuarioMostrado}
                   </p>
