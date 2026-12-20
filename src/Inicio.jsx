@@ -1150,12 +1150,9 @@ const Inicio = ({ perfilUsuario, accionInicial }) => {
               No se pudieron consultar las cajas abiertas. Revisá que Supabase permita leer <code>caja_registros</code> para esta empresa; puede ser una política RLS.
             </div>
           )}
-          <div
-            className="grid gap-3"
-            style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))' }}
-          >
+          <div className="flex flex-wrap items-stretch justify-start gap-3">
               {cajasAbiertasConDatos.map((caja) => (
-                <div key={caja.id} className="min-h-[148px] w-full min-w-0 border border-slate-100 bg-white rounded-xl p-4 shadow-sm">
+                <div key={caja.id} className="min-h-[148px] w-full max-w-[350px] flex-none min-w-0 border border-slate-100 bg-white rounded-xl p-4 shadow-sm">
                   <p className="font-bold text-slate-800 text-sm flex items-center gap-1.5">
                     <span className="text-emerald-600">👤</span> {caja.usuarioMostrado}
                   </p>
