@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight, BarChart3, Boxes, Check, ChevronDown, CircleDollarSign, ClipboardCheck,
+  ArrowRight, BarChart3, Boxes, Check, ChevronDown, ChevronLeft, ChevronRight, CircleDollarSign, ClipboardCheck,
   Factory, Menu, Package, ShoppingCart, Smartphone, Store, Truck, Users, Wallet, X,
 } from 'lucide-react';
 import './GdaLandingPage.css';
@@ -16,6 +16,14 @@ const modules = [
   { icon: Factory, title: 'Fabricación', text: 'Gestioná recetas, órdenes y etapas de producción desde el mismo sistema.', tags: ['Recetas', 'Órdenes', 'Etapas'] },
   { icon: Truck, title: 'Operación conectada', text: 'Sumá cotizaciones, envíos y movimientos de inventario a tu flujo de trabajo.', tags: ['Cotizaciones', 'Envíos', 'Sucursales'] },
 ];
+
+const moduleSlides = modules.map((module, index) => ({
+  ...module,
+  image: `/images/landing/modules/${String(index + 1).padStart(2, '0')}-${[
+    'punto-de-venta', 'caja-y-rendicion', 'productos-inventario', 'compras-proveedores',
+    'clientes', 'informes', 'fabricacion', 'operacion-conectada',
+  ][index]}.jpg`,
+}));
 
 const faqs = [
   ['¿GDA POS está conectado a una base de datos real?', 'Sí. El sistema usa Supabase para gestionar el acceso y los datos de los negocios. Las operaciones disponibles dependen de los permisos de cada usuario.'],
@@ -60,7 +68,11 @@ function ProductPreview() {
 export default function GdaLandingPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState(0);
+  const [activeSlide, setActiveSlide] = useState(0);
   const [scrollProgress, setScrollProgress] = useState(0);
+  const carouselPointerStart = useRef(null);
+  const moduleScrollRef = useRef(null);
+  const moduleStickyRef = useRef(null);
 
   useEffect(() => {
     const alreadyPageClass = document.body.classList.contains('gda-site-page');
@@ -104,7 +116,57 @@ export default function GdaLandingPage() {
     };
   }, []);
 
+  useEffect(() => {
+    let frame = 0;
+    const updateSlideFromScroll = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const track = moduleScrollRef.current;
+        const stickyFrame = moduleStickyRef.current;
+        if (!track || !stickyFrame) return;
+
+        const sectionTop = track.getBoundingClientRect().top + window.scrollY;
+        const stickyTop = Number.parseFloat(window.getComputedStyle(stickyFrame).top) || 0;
+        const scrollRange = Math.max(1, track.offsetHeight - stickyFrame.offsetHeight);
+        const progress = Math.max(0, Math.min(1, (window.scrollY - sectionTop + stickyTop) / scrollRange));
+        const nextSlide = Math.round(progress * (moduleSlides.length - 1));
+        setActiveSlide((current) => current === nextSlide ? current : nextSlide);
+      });
+    };
+
+    updateSlideFromScroll();
+    window.addEventListener('scroll', updateSlideFromScroll, { passive: true });
+    window.addEventListener('resize', updateSlideFromScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', updateSlideFromScroll);
+      window.removeEventListener('resize', updateSlideFromScroll);
+    };
+  }, []);
+
   const closeMenu = () => setMenuOpen(false);
+  const goToSlide = (index) => setActiveSlide((index + moduleSlides.length) % moduleSlides.length);
+  const handleCarouselPointerDown = (event) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    carouselPointerStart.current = event.clientX;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+  const handleCarouselPointerUp = (event) => {
+    if (carouselPointerStart.current === null) return;
+    const distance = event.clientX - carouselPointerStart.current;
+    carouselPointerStart.current = null;
+    if (Math.abs(distance) < 40) return;
+    goToSlide(activeSlide + (distance < 0 ? 1 : -1));
+  };
+  const handleCarouselKeyDown = (event) => {
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      goToSlide(activeSlide + 1);
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      goToSlide(activeSlide - 1);
+    }
+  };
   return (
     <div className="gda-site">
       <div className="gda-reading-progress" aria-hidden="true"><span style={{ transform: `scaleX(${scrollProgress})` }} /></div>
@@ -129,8 +191,52 @@ export default function GdaLandingPage() {
 
         <section className="gda-strip" id="soluciones"><div data-reveal><CircleDollarSign /><span><b>Ventas y caja</b><small>Operaciones por turno</small></span></div><div data-reveal><Package /><span><b>Stock conectado</b><small>Productos centralizados</small></span></div><div data-reveal><BarChart3 /><span><b>Información clara</b><small>Informes del negocio</small></span></div><div data-reveal><Smartphone /><span><b>Listo para móvil</b><small>También desde tu celular</small></span></div></section>
 
-        <section className="gda-section gda-modules" id="modulos" data-reveal><div className="gda-section-heading"><div><div className="gda-eyebrow"><i /> HERRAMIENTAS PARA TU OPERACIÓN</div><h2>Todo conectado.<br /><span>Todo bajo control.</span></h2></div><p>Empezá por lo que usás hoy. Tus ventas, caja, productos e informes forman parte del mismo sistema.</p></div>
-          <div className="gda-module-grid">{modules.map(({ icon: Icon, title, text, tags }, index) => <article data-reveal className={`gda-module-card ${index === 0 ? 'featured' : ''}`} key={title}><div className="gda-module-icon"><Icon /></div><span className="gda-module-index">0{index + 1}</span><h3>{title}</h3><p>{text}</p><div className="gda-tags">{tags.map((tag) => <span key={tag}>{tag}</span>)}</div></article>)}</div>
+        <section className="gda-section gda-modules" id="modulos" data-reveal>
+          <div className="gda-section-heading"><div><div className="gda-eyebrow"><i /> HERRAMIENTAS PARA TU OPERACIÓN</div><h2>Todo conectado.<br /><span>Todo bajo control.</span></h2></div><p>Empezá por lo que usás hoy. Tus ventas, caja, productos e informes forman parte del mismo sistema.</p></div>
+          <div ref={moduleScrollRef} className="gda-module-scroll-track" style={{ height: `${(moduleSlides.length - 1) * 55 + 85}vh` }}>
+            <div ref={moduleStickyRef} className="gda-module-sticky-frame">
+              <div className="gda-module-carousel" aria-label="Módulos de GDA POS">
+                <div
+                  className="gda-module-carousel-stage"
+                  role="region"
+                  aria-roledescription="carrusel"
+                  aria-label="Presentación de los módulos de GDA POS. Usa las flechas, los indicadores o desliza."
+                  tabIndex={0}
+                  onKeyDown={handleCarouselKeyDown}
+                  onPointerDown={handleCarouselPointerDown}
+                  onPointerUp={handleCarouselPointerUp}
+                  onPointerCancel={() => { carouselPointerStart.current = null; }}
+                >
+                  <div className="gda-module-carousel-track" style={{ transform: `translateX(-${activeSlide * 100}%)` }}>
+                    {moduleSlides.map((slide, index) => (
+                      <div
+                        className="gda-module-carousel-slide"
+                        key={slide.title}
+                        role="group"
+                        aria-roledescription="diapositiva"
+                        aria-label={`${String(index + 1).padStart(2, '0')} de ${moduleSlides.length}: ${slide.title}. ${slide.text} ${slide.tags.join(', ')}.`}
+                        aria-hidden={index !== activeSlide}
+                      >
+                        <img src={slide.image} alt={`${slide.title}: ${slide.text}`} draggable="false" loading={index === activeSlide ? 'eager' : 'lazy'} />
+                      </div>
+                    ))}
+                  </div>
+                  <button className="gda-carousel-arrow gda-carousel-prev" type="button" aria-label="Módulo anterior" onClick={() => goToSlide(activeSlide - 1)}><ChevronLeft /></button>
+                  <button className="gda-carousel-arrow gda-carousel-next" type="button" aria-label="Módulo siguiente" onClick={() => goToSlide(activeSlide + 1)}><ChevronRight /></button>
+                  <span className="gda-carousel-sr-only" aria-live="polite">{String(activeSlide + 1).padStart(2, '0')} de {moduleSlides.length}: {moduleSlides[activeSlide].title}</span>
+                </div>
+                <div className="gda-module-carousel-controls">
+                  <span className="gda-carousel-count">{String(activeSlide + 1).padStart(2, '0')} <i /> {String(moduleSlides.length).padStart(2, '0')}</span>
+                  <div className="gda-carousel-dots" aria-label="Elegir módulo">
+                    {moduleSlides.map((slide, index) => (
+                      <button key={slide.title} type="button" className={index === activeSlide ? 'active' : ''} aria-label={`Ver ${slide.title}`} aria-current={index === activeSlide ? 'true' : undefined} onClick={() => goToSlide(index)} />
+                    ))}
+                  </div>
+                  <span className="gda-carousel-hint">Seguí bajando para cambiar de módulo</span>
+                </div>
+              </div>
+            </div>
+          </div>
         </section>
 
         <section className="gda-workflow" id="como-funciona" data-reveal><div className="gda-workflow-intro"><div className="gda-eyebrow"><i /> UN FLUJO SIMPLE</div><h2>De la apertura<br />al cierre.</h2><p>El equipo trabaja con pasos claros y la información queda en el mismo sistema para que puedas seguir la operación.</p><Link to="/login" className="gda-text-link">Ingresar a GDA POS <ArrowRight /></Link></div><div className="gda-steps"><article><span>01</span><div className="gda-step-icon"><Wallet /></div><h3>Abrí la caja</h3><p>Registrá el fondo inicial y comenzá el turno de trabajo.</p></article><article><span>02</span><div className="gda-step-icon"><ShoppingCart /></div><h3>Registrá tus ventas</h3><p>Buscá productos, armá el pedido y cargá el medio de pago.</p></article><article><span>03</span><div className="gda-step-icon"><ClipboardCheck /></div><h3>Rendí el turno</h3><p>Revisá los importes de caja y completá el cierre con el conteo.</p></article></div></section>

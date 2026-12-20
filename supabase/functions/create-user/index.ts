@@ -32,11 +32,19 @@ Deno.serve(async (req) => {
 
     const { data: solicitante } = await supabaseAdmin
       .from('usuarios')
-      .select('empresa_id, roles(nombre)')
+      .select('empresa_id, activo, permitir_acceso, roles(nombre), empresas(estado)')
       .eq('auth_user_id', user.id)
       .maybeSingle();
     const rol = String(solicitante?.roles?.nombre || '').toLowerCase();
-    if (!solicitante?.empresa_id || !rol.includes('admin')) {
+    // These checks must live in the function: the service-role client bypasses RLS,
+    // and a valid Auth token can outlive an application-level access revocation.
+    if (
+      !solicitante?.empresa_id
+      || solicitante.activo !== true
+      || solicitante.permitir_acceso !== true
+      || solicitante.empresas?.estado !== 'activa'
+      || !rol.includes('admin')
+    ) {
       return unauthorized('No tenés permisos para crear usuarios.', corsHeaders);
     }
 

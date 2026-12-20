@@ -5,7 +5,7 @@ import {
   LayoutDashboard, Users, Contact, Package, Factory, Wrench, ChevronDown,
   ArrowDownToLine, ArrowUpFromLine, BarChart3, ShoppingCart, LogOut, Settings,
   MapPin, MapPinned, Home, UserRound, FileText, Barcode, Printer, Percent, ClipboardList, CreditCard, ArrowRightLeft,
-  Menu, X, ChevronLeft, DollarSign, BookOpen, Truck, ShoppingBag, Clock3, Building2, CircleHelp, CalendarDays, ShieldCheck, Mail, ClipboardCheck, QrCode, Bell, AlertTriangle, CalendarClock, PackageX, UtensilsCrossed
+  Menu, X, ChevronLeft, DollarSign, BookOpen, Truck, ShoppingBag, Clock3, Building2, CircleHelp, CalendarDays, ShieldCheck, Mail, ClipboardCheck, QrCode, Bell, AlertTriangle, CalendarClock, PackageX, UtensilsCrossed, PhoneCall
 } from 'lucide-react';
 import { LanguageSelector, useLanguage } from './LanguageContext';
 import LogoPyPos from './LogoPyPos';
@@ -62,6 +62,7 @@ const Gastos = lazy(() => import('./Gastos'));
 const CategoriasGastos = lazy(() => import('./CategoriasGastos'));
 const VendedoresComisiones = lazy(() => import('./VendedoresComisiones'));
 const PanelDesarrollador = lazy(() => import('./PanelDesarrollador'));
+const AsistenteLlamadas = lazy(() => import('./AsistenteLlamadas'));
 const VentasPorPersonal = lazy(() => import('./VentasPorPersonal'));
 const Pedidos = lazy(() => import('./Pedidos'));
 const Restaurante = lazy(() => import('./Restaurante'));
@@ -126,6 +127,7 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
     || permisosRol?.[categoria]?.[permiso] === true;
 
   const puedeVerVista = (vista) => {
+    if (vista === 'asistente_llamadas') return esDesarrollador;
     if (vista === 'restaurante' && ajustesEmpresa.enable_table_qr_orders !== true) return false;
     if (vista === 'repartidor_entregas' && ajustesEmpresa.enable_table_qr_orders !== true && !esRepartidorHabilitado) return false;
     if (ajustesEmpresa.module_settings_explicit) {
@@ -167,7 +169,7 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
   const vistaPorRuta = {
     '/': 'inicio', '/usuarios': 'usuarios', '/roles': 'roles', '/proveedores': 'proveedores', '/clientes': 'clientes', '/grupos_clientes': 'grupos_clientes', '/importar-contactos': 'importar_contactos',
     '/catalogo': 'catalogo', '/agregar_producto': 'agregar_producto', '/imprimir-etiquetas': 'imprimir_etiquetas', '/variaciones-productos': 'variaciones_productos', '/importar-productos': 'importar_productos', '/importar-stock-inicial': 'importar_stock_inicial', '/grupos-precios-venta': 'grupos_precios_venta', '/unidades': 'unidades', '/categorias': 'categorias', '/marcas': 'marcas', '/garantias': 'garantias_productos', '/catalogo-qr': 'catalogo_qr',
-    '/fabricacion': 'fabricacion', '/ot': 'ot', '/compras': 'compras', '/agregar_compra': 'agregar_compra', '/devoluciones_compra': 'devoluciones_compra', '/todas_ventas': 'todas_ventas', '/pos': 'pos', '/cobros': 'cobros', '/presupuestos': 'cotizaciones', '/envios': 'envios', '/remisiones-electronicas': 'remisiones_electronicas', '/descuentos': 'descuentos_ventas', '/devoluciones-ventas': 'devoluciones_ventas', '/importar-ventas': 'importar_ventas', '/transferencias-stock': 'transferencias_stock', '/transferencias-stock/nuevo': 'transferencias_stock', '/control-stock': 'ajustes_stock', '/control-stock/nuevo': 'ajustes_stock', '/gastos': 'gastos', '/gastos/agregar': 'agregar_gasto', '/gastos/categorias': 'categorias_gastos', '/cajas': 'cajas', '/informe-caja-pago': 'informe_caja_pago', '/ganancias_perdidas': 'ganancias_perdidas', '/caja_registradora': 'caja_registradora', '/vendedores-comisiones': 'vendedores_comisiones', '/ventas-por-personal': 'ventas_por_personal', '/mesa-cambios': 'mesa_cambios', '/pedidos': 'pedidos', '/plantillas-notificacion': 'plantillas_notificacion', '/config_empresa': 'config_empresa', '/ubicaciones_comerciales': 'ubicaciones_comerciales', '/invoice-schemes': 'config_modulos', '/barcodes': 'config_modulos', '/printers': 'config_modulos', '/scales': 'config_modulos', '/tax-rates': 'config_modulos', '/types-of-service': 'config_modulos', '/subscription': 'config_modulos', '/config_factura': 'config_factura', '/admin-desarrollador': 'admin_desarrollador',
+    '/fabricacion': 'fabricacion', '/ot': 'ot', '/compras': 'compras', '/agregar_compra': 'agregar_compra', '/devoluciones_compra': 'devoluciones_compra', '/todas_ventas': 'todas_ventas', '/pos': 'pos', '/cobros': 'cobros', '/presupuestos': 'cotizaciones', '/envios': 'envios', '/remisiones-electronicas': 'remisiones_electronicas', '/descuentos': 'descuentos_ventas', '/devoluciones-ventas': 'devoluciones_ventas', '/importar-ventas': 'importar_ventas', '/transferencias-stock': 'transferencias_stock', '/transferencias-stock/nuevo': 'transferencias_stock', '/control-stock': 'ajustes_stock', '/control-stock/nuevo': 'ajustes_stock', '/gastos': 'gastos', '/gastos/agregar': 'agregar_gasto', '/gastos/categorias': 'categorias_gastos', '/cajas': 'cajas', '/informe-caja-pago': 'informe_caja_pago', '/ganancias_perdidas': 'ganancias_perdidas', '/caja_registradora': 'caja_registradora', '/vendedores-comisiones': 'vendedores_comisiones', '/ventas-por-personal': 'ventas_por_personal', '/mesa-cambios': 'mesa_cambios', '/pedidos': 'pedidos', '/plantillas-notificacion': 'plantillas_notificacion', '/config_empresa': 'config_empresa', '/ubicaciones_comerciales': 'ubicaciones_comerciales', '/invoice-schemes': 'config_modulos', '/barcodes': 'config_modulos', '/printers': 'config_modulos', '/scales': 'config_modulos', '/tax-rates': 'config_modulos', '/types-of-service': 'config_modulos', '/subscription': 'config_modulos', '/config_factura': 'config_factura', '/admin-desarrollador': 'admin_desarrollador', '/asistente-llamadas': 'asistente_llamadas',
     '/compras-por-producto': 'compras_por_producto', '/ventas-por-producto': 'ventas_por_producto', '/cobro-de-ventas': 'cobro_de_ventas', '/restaurante/mapa': 'restaurante', '/restaurante/pedidos': 'restaurante', '/restaurante/delivery': 'restaurante', '/restaurante/delivery/configuracion': 'restaurante', '/restaurante/cocina-pro': 'restaurante', '/restaurante/historial': 'restaurante', '/restaurante/configuracion': 'restaurante', '/restaurante/pos': 'restaurante', '/restaurante/estaciones': 'restaurante', '/restaurante/mesas': 'restaurante', '/restaurante/catalogos': 'restaurante', '/repartidor/entregas': 'repartidor_entregas', '/soporte': 'soporte_repartidor',
     '/informes/compras-ventas': 'informes_micdepos', '/informes/iva': 'informes_operativos', '/informes/rg-90': 'informes_micdepos', '/informes/clientes-proveedores': 'informes_micdepos', '/informes/grupos-clientes': 'informes_micdepos', '/informes/stock': 'informes_operativos', '/informes/vencimientos': 'informes_operativos', '/informes/ajustes': 'informes_operativos', '/informes/productos-mas-vendidos': 'informes_micdepos', '/informes/detalle-articulo': 'informes_micdepos', '/informes/pagos-compras': 'informes_micdepos', '/informes/gastos': 'informes_operativos', '/informes/actividad': 'informes_micdepos',
   };
@@ -179,9 +181,19 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
 
   // Este permiso oculta módulos no seleccionados; los otros permisos marcados siguen vigentes.
   const soloPOS = !esAdmin && !!permisosRol?.ventas_pos?.['Solo Punto de Venta (bloquea todo lo demás)'];
-  const obtenerVistaInicialPermitida = () => soloPOS
-    ? 'pos'
-    : ['pos', 'catalogo', 'clientes', 'proveedores', 'compras', 'gastos', 'ot'].find(puedeVerVista) || 'inicio';
+  const obtenerVistaInicialPermitida = () => {
+    if (soloPOS) return 'pos';
+    if (initialView !== 'pos' && puedeVerVista(initialView)) return initialView;
+
+    const vistasAlternativas = [
+      'catalogo', 'clientes', 'proveedores', 'compras', 'gastos', 'ot',
+      'todas_ventas', 'cobros', 'cotizaciones', 'pedidos', 'restaurante',
+      'repartidor_entregas', 'soporte_repartidor', 'cajas', 'ganancias_perdidas',
+      'informes_operativos', 'informes_micdepos', 'usuarios', 'roles', 'config_empresa',
+    ];
+    return vistasAlternativas.find(puedeVerVista)
+      || (puedeVerVista('pos') ? 'pos' : 'inicio');
+  };
 
   // Estados de navegación y control de caja
   const location = useLocation();
@@ -262,6 +274,7 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
     config_factura: t('invoiceSettings'),
     config_modulos: t('settings'),
     admin_desarrollador: 'Panel de desarrollador',
+    asistente_llamadas: 'Asistente de llamadas',
     ubicaciones_comerciales: t('commercialLocations'),
     todas_ventas: t('allSales'),
     descuentos_ventas: 'Descuentos',
@@ -379,7 +392,7 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
   const irAInicio = () => {
     const vistaDestino = obtenerVistaInicialPermitida();
     if (vistaDestino === 'inicio') setRefreshInicio((prev) => prev + 1);
-    setVistaActiva(vistaDestino);
+    irA(vistaDestino, '/');
   };
 
   // Si el sidebar está colapsado y el usuario abre un submenú, expandimos primero
@@ -491,6 +504,9 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
         break;
       case '/admin-desarrollador':
         setVistaActiva('admin_desarrollador');
+        break;
+      case '/asistente-llamadas':
+        setVistaActiva('asistente_llamadas');
         break;
       case '/ubicaciones':
       case '/ubicaciones_comerciales':
@@ -734,6 +750,9 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
       case 'admin_desarrollador':
         return <PanelDesarrollador />;
 
+      case 'asistente_llamadas':
+        return <AsistenteLlamadas />;
+
       case 'ubicaciones_comerciales':
         return <UbicacionesComerciales />;
 
@@ -768,7 +787,7 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
             pedidoRestauranteInicial={location.state?.pedidoRestaurante || null}
             pedidoDeliveryInicial={location.state?.pedidoDelivery || null}
             onPedidoRestauranteImportado={() => navigate(location.pathname, { replace: true, state: null })}
-            onVolver={irAInicio}
+            onVolver={obtenerVistaInicialPermitida() === 'pos' ? null : irAInicio}
             onAbrirGuia={() => setGuiaVisible(true)}
             onSolicitarCierre={(reporte) => {
               setReporteCierre(reporte);
@@ -1512,6 +1531,11 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
             {esDesarrollador && (
               <PermittedLink to="/admin-desarrollador" onClick={() => irA('admin_desarrollador', '/admin-desarrollador')} className={estiloBotonSimple('admin_desarrollador')} title="Panel de desarrollador">
                 <ShieldCheck size={18} strokeWidth={2} /> {!sidebarColapsado && 'Panel desarrollador'}
+              </PermittedLink>
+            )}
+            {esDesarrollador && (
+              <PermittedLink to="/asistente-llamadas" onClick={() => irA('asistente_llamadas', '/asistente-llamadas')} className={estiloBotonSimple('asistente_llamadas')} title="Asistente de llamadas">
+                <PhoneCall size={18} strokeWidth={2} /> {!sidebarColapsado && 'Asistente de llamadas'}
               </PermittedLink>
             )}
           </nav>

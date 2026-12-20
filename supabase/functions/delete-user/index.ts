@@ -32,12 +32,20 @@ Deno.serve(async (req) => {
 
     const { data: solicitante } = await supabaseAdmin
       .from('usuarios')
-      .select('empresa_id, roles(nombre)')
+      .select('empresa_id, activo, permitir_acceso, roles(nombre), empresas(estado)')
       .eq('auth_user_id', user.id)
       .eq('empresa_id', empresa_id)
       .maybeSingle();
     const rol = String(solicitante?.roles?.nombre || '').toLowerCase();
-    if (!solicitante || !rol.includes('admin')) {
+    // Re-check access server-side because this service-role client bypasses RLS.
+    // A previously issued Auth token alone must not preserve admin privileges.
+    if (
+      !solicitante
+      || solicitante.activo !== true
+      || solicitante.permitir_acceso !== true
+      || solicitante.empresas?.estado !== 'activa'
+      || !rol.includes('admin')
+    ) {
       return unauthorized('No tenés permisos para eliminar usuarios.', corsHeaders);
     }
 

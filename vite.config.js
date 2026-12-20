@@ -3,6 +3,9 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
+  server: {
+    port: 3000,
+  },
   // Root-relative assets keep SPA deep links (for example /catalogo-qr/:id) loading chunks from /assets.
   base: '/',
   build: {

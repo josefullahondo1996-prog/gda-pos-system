@@ -1404,9 +1404,11 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
 
       <div data-guia-tour="operacion" className="pos-toolbar bg-white border-b border-gray-200 px-4 py-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3">
-          <button onClick={() => onVolver && onVolver()} className="text-gray-500 hover:text-gray-800 font-medium text-sm">
-            ← Volver
-          </button>
+          {onVolver && (
+            <button type="button" onClick={onVolver} className="text-gray-500 hover:text-gray-800 font-medium text-sm">
+              ← Volver
+            </button>
+          )}
           <button type="button" onClick={onAbrirGuia} className="rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-bold text-slate-600 hover:border-orange-200 hover:text-orange-600" aria-label="Abrir guía de inicio">Ayuda</button>
           <span className="text-gray-800 font-bold text-sm">{perfilUsuario?.empresas?.nombre || 'Mi Negocio'}</span>
           <span className="text-gray-400 text-xs">
