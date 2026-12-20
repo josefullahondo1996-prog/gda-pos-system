@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ChefHat, ClipboardList, Clock3, Download, ExternalLink, LayoutGrid, LoaderCircle, RefreshCw, Save, Settings2, UtensilsCrossed, X, CircleDollarSign, Pencil, Trash2, Search, CheckCircle2, Timer, Users, History as HistoryIcon, ArrowRightLeft, Truck } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -58,6 +58,7 @@ function CuentaMesaCard({ cuenta, onCobrar, onCancelar, onEditar, guardando }) {
 
 export default function Restaurante({ section = 'mapa', deliveryView = 'completo' }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const empresa = useEmpresaInfo();
   const empresaId = empresa?.id;
   const { ajustes } = useConfiguracionEmpresa(empresaId);
@@ -70,7 +71,7 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
   const [catalogoSeleccionado, setCatalogoSeleccionado] = useState('');
   const [mesaQr, setMesaQr] = useState(null);
   const [mesaDetalle, setMesaDetalle] = useState(null);
-  const [mesaSeleccionadaId, setMesaSeleccionadaId] = useState('');
+  const [mesaSeleccionadaId, setMesaSeleccionadaId] = useState(location.state?.restauranteMesaId || '');
   const [filtroMesas, setFiltroMesas] = useState('todas');
   const [busquedaMesas, setBusquedaMesas] = useState('');
   const [minutosPreparacion, setMinutosPreparacion] = useState('20');
@@ -327,6 +328,7 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
   }, [pedidosActivosDeEstacion]);
 
   const cobrarCuenta = (cuenta) => navigate('/pos', { state: { pedidoRestaurante: { ids: cuenta.pedidos.map((pedido) => pedido.id) } } });
+  const abrirComandaMesa = (mesa) => navigate('/restaurante/pos', { state: { restauranteMesa: { id: mesa.id, catalogo_id: mesa.catalogo_id } } });
 
   const abrirDetalleMesa = (mesa) => {
     setMesaDetalle(mesa); setMesaDestinoId(''); setMotivoMovimiento('');
@@ -375,8 +377,8 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
     setMotivoCorreccion('');
   };
 
-  const actualizarCantidadCorreccion = (productoId, cantidad) => {
-    setItemsCorreccion((items) => items.map((item) => item.producto_id === productoId ? { ...item, cantidad: cantidad === '' ? '' : Math.max(0, Number(cantidad) || 0) } : item));
+  const actualizarCantidadCorreccion = (indice, cantidad) => {
+    setItemsCorreccion((items) => items.map((item, i) => i === indice ? { ...item, cantidad: cantidad === '' ? '' : Math.max(0, Number(cantidad) || 0) } : item));
   };
 
   const agregarProductoCorreccion = (productoId) => {
@@ -388,10 +390,10 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
   const guardarCorreccion = async (event) => {
     event.preventDefault();
     if (!pedidoEnEdicion || !itemsCorreccion.length || motivoCorreccion.trim().length < 3) return;
-    const items = itemsCorreccion.filter((item) => Number(item.cantidad) > 0).map((item) => ({ producto_id: item.producto_id, cantidad: Number(item.cantidad) }));
+    const items = itemsCorreccion.filter((item) => Number(item.cantidad) > 0).map((item) => ({ producto_id: item.producto_id, cantidad: Number(item.cantidad), ...(item.configuracion_pizza && Object.keys(item.configuracion_pizza).length ? { configuracion_pizza: item.configuracion_pizza } : {}) }));
     if (!items.length) return notificar.error('El pedido debe tener al menos un producto.');
     setGuardandoCorreccion(true);
-    const { data: total, error: correctionError } = await supabase.rpc('corregir_pedido_qr_mesa', {
+    const { error: correctionError } = await supabase.rpc('corregir_pedido_qr_mesa_variantes', {
       p_pedido_id: pedidoEnEdicion.id,
       p_items: items,
       p_nota: notaCorreccion.trim() || null,
@@ -399,16 +401,7 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
     });
     setGuardandoCorreccion(false);
     if (correctionError) return notificar.error(`No se pudo corregir: ${correctionError.message}`);
-    const productos = new Map(productosDisponibles.map((item) => [String(item.id), item]));
-    setPedidos((actuales) => actuales.map((pedido) => pedido.id === pedidoEnEdicion.id ? {
-      ...pedido,
-      items: items.map((item) => {
-        const producto = productos.get(item.producto_id);
-        const precio = Number(producto?.precio_venta || 0);
-        return { producto_id: item.producto_id, nombre: producto?.nombre || item.producto_id, codigo: producto?.codigo || '', cantidad: item.cantidad, precio_unitario: precio, subtotal: Math.round(precio * item.cantidad * 100) / 100, unidad: producto?.unidad || '' };
-      }),
-      total: Number(total), nota: notaCorreccion.trim() || null, actualizado_en: new Date().toISOString(),
-    } : pedido));
+    await cargar();
     setPedidoEnEdicion(null);
     notificar.exito('Pedido corregido. El cambio y el motivo quedaron registrados.');
   };
@@ -586,6 +579,8 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
                       })}
                       <div className="flex items-center justify-between border-t border-slate-200 pt-3"><span className="font-bold text-slate-700">Total mesa</span><strong className="text-lg font-black text-orange-700">{importe(totalMesaSeleccionada)}</strong></div>
                       <div className="grid grid-cols-2 gap-2">
+                        <button type="button" onClick={() => abrirComandaMesa(mesaSeleccionada)} className="col-span-2 rounded-lg bg-orange-500 px-3 py-2.5 text-sm font-bold text-white hover:bg-orange-600">Añadir comanda</button>
+                        <button type="button" onClick={() => abrirCancelacion(cuentaMesaSeleccionada.pedidos.map((pedido) => pedido.id), mesaSeleccionada.nombre)} className="col-span-2 rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50">Cancelar cuenta</button>
                         <button type="button" onClick={() => setMesaQr(mesaSeleccionada)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700">Ver QR</button>
                         <button type="button" onClick={() => abrirDetalleMesa(mesaSeleccionada)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700">Mover / combinar</button>
                         {cuentaListaSeleccionada && <button type="button" onClick={() => cobrarCuenta(cuentaMesaSeleccionada)} className="col-span-2 inline-flex items-center justify-center gap-2 rounded-lg bg-orange-500 px-3 py-2.5 text-sm font-black text-white"><CircleDollarSign size={16}/>Cobrar {importe(totalMesaSeleccionada)}</button>}
@@ -593,7 +588,7 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
                       </div>
                     </div>
                   ) : (
-                    <div className="mt-5 rounded-lg bg-emerald-50 p-4 text-center"><CheckCircle2 className="mx-auto text-emerald-600"/><p className="mt-2 font-bold text-emerald-900">Mesa libre</p><p className="mt-1 text-xs text-emerald-800">No tiene pedidos abiertos.</p><button type="button" onClick={() => navigate('/restaurante/pos')} className="mt-3 rounded-lg bg-orange-500 px-3 py-2 text-sm font-bold text-white">Abrir POS Restaurante</button><button type="button" onClick={() => setMesaQr(mesaSeleccionada)} className="ml-2 mt-3 rounded-lg border border-emerald-300 bg-white px-3 py-2 text-sm font-bold text-emerald-800">Ver QR</button></div>
+                    <div className="mt-5 rounded-lg bg-emerald-50 p-4 text-center"><CheckCircle2 className="mx-auto text-emerald-600"/><p className="mt-2 font-bold text-emerald-900">Mesa libre</p><p className="mt-1 text-xs text-emerald-800">No tiene pedidos abiertos.</p><button type="button" onClick={() => abrirComandaMesa(mesaSeleccionada)} className="mt-3 rounded-lg bg-orange-500 px-3 py-2 text-sm font-bold text-white">Tomar pedido</button><button type="button" onClick={() => setMesaQr(mesaSeleccionada)} className="ml-2 mt-3 rounded-lg border border-emerald-300 bg-white px-3 py-2 text-sm font-bold text-emerald-800">Ver QR</button></div>
                   )}
                 </>
               ) : (
@@ -629,7 +624,7 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
     {cancelacion && <div className="fixed inset-0 z-[110] grid place-items-center bg-slate-950/60 p-4"><form onSubmit={confirmarCancelacion} role="dialog" aria-modal="true" aria-labelledby="cancelar-pedido-titulo" className="w-full max-w-md space-y-4 rounded-2xl bg-white p-5 shadow-2xl"><div className="flex items-start justify-between gap-3"><div><h2 id="cancelar-pedido-titulo" className="text-lg font-black text-slate-900">Cancelar {cancelacion.pedidoIds.length > 1 ? 'cuenta' : 'pedido'} · {cancelacion.mesaNombre}</h2><p className="mt-1 text-sm text-slate-500">El stock no se descontó al recibir el pedido QR. La cancelación queda registrada con tu motivo.</p></div><button type="button" onClick={() => setCancelacion(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Cerrar">×</button></div><label className="block text-sm font-bold text-slate-700">Motivo de cancelación<textarea autoFocus required minLength={3} maxLength={500} value={motivoCancelacion} onChange={(event) => setMotivoCancelacion(event.target.value)} className="mt-1.5 min-h-24 w-full rounded-lg border border-slate-300 p-3 font-normal" placeholder="Ej.: el cliente cambió el pedido"/></label><div className="flex justify-end gap-2"><button type="button" onClick={() => setCancelacion(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700">Volver</button><button type="submit" disabled={cancelando || motivoCancelacion.trim().length < 3} className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{cancelando ? 'Cancelando…' : 'Confirmar cancelación'}</button></div></form></div>}
     {pedidoEnEdicion && <div className="fixed inset-0 z-[110] grid place-items-center overflow-y-auto bg-slate-950/60 p-4"><form onSubmit={guardarCorreccion} role="dialog" aria-modal="true" aria-labelledby="corregir-pedido-titulo" className="my-auto max-h-[92vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-orange-600">{pedidoEnEdicion.mesa_nombre} · {pedidoEnEdicion.numero_pedido}</p><h2 id="corregir-pedido-titulo" className="text-xl font-black text-slate-900">Corregir comanda</h2><p className="mt-1 text-sm text-slate-500">Ajustá productos y cantidades. Se recalcularán los precios actuales; todavía no se cobra ni se descuenta stock.</p></div><button type="button" onClick={() => setPedidoEnEdicion(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Cerrar">×</button></div>
       <label className="block text-sm font-bold text-slate-700">Agregar producto<select value="" onChange={(event) => agregarProductoCorreccion(event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5"><option value="">Seleccionar producto disponible</option>{productosDisponibles.filter((producto) => !itemsCorreccion.some((item) => item.producto_id === String(producto.id))).map((producto) => <option key={producto.id} value={producto.id}>{producto.nombre} · {importe(producto.precio_venta)}</option>)}</select></label>
-      <div className="space-y-2">{itemsCorreccion.map((item) => <div key={item.producto_id} className="grid grid-cols-[1fr_100px_auto] items-center gap-2 rounded-lg border border-slate-200 p-3"><div><p className="font-bold text-slate-800">{item.nombre}</p><p className="text-xs text-slate-500">{importe(item.precio_unitario)} c/u</p></div><label className="text-xs font-bold text-slate-500">Cantidad<input type="number" min="0" step="0.01" value={item.cantidad} onChange={(event) => actualizarCantidadCorreccion(item.producto_id, event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm text-slate-900"/></label><button type="button" onClick={() => setItemsCorreccion((items) => items.filter((current) => current.producto_id !== item.producto_id))} className="rounded-lg p-2 text-rose-600 hover:bg-rose-50" aria-label={`Quitar ${item.nombre}`}><Trash2 size={17}/></button></div>)}</div>
+      <div className="space-y-2">{itemsCorreccion.map((item, indice) => <div key={`${item.producto_id}-${indice}`} className="grid grid-cols-[1fr_100px_auto] items-center gap-2 rounded-lg border border-slate-200 p-3"><div><p className="font-bold text-slate-800">{item.nombre}</p><p className="text-xs text-slate-500">{importe(item.precio_unitario)} c/u</p></div><label className="text-xs font-bold text-slate-500">Cantidad<input type="number" min="0" step="0.01" value={item.cantidad} onChange={(event) => actualizarCantidadCorreccion(indice, event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm text-slate-900"/></label><button type="button" onClick={() => setItemsCorreccion((items) => items.filter((_, i) => i !== indice))} className="rounded-lg p-2 text-rose-600 hover:bg-rose-50" aria-label={`Quitar ${item.nombre}`}><Trash2 size={17}/></button></div>)}</div>
       <label className="block text-sm font-bold text-slate-700">Nota para cocina<textarea maxLength={500} value={notaCorreccion} onChange={(event) => setNotaCorreccion(event.target.value)} className="mt-1.5 min-h-20 w-full rounded-lg border border-slate-300 p-3 font-normal" placeholder="Sin cebolla, bien cocido…"/></label>
       <label className="block text-sm font-bold text-slate-700">Motivo del cambio (queda en el historial)<textarea required minLength={3} maxLength={500} value={motivoCorreccion} onChange={(event) => setMotivoCorreccion(event.target.value)} className="mt-1.5 min-h-20 w-full rounded-lg border border-slate-300 p-3 font-normal" placeholder="Ej.: el cliente pidió cambiar la bebida"/></label>
       <p className="text-right text-sm font-black text-slate-800">Total estimado {importe(itemsCorreccion.reduce((sum, item) => sum + Number(item.cantidad || 0) * Number(item.precio_unitario || 0), 0))}</p><div className="flex justify-end gap-2"><button type="button" onClick={() => setPedidoEnEdicion(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700">Volver</button><button type="submit" disabled={guardandoCorreccion || !itemsCorreccion.some((item) => Number(item.cantidad) > 0) || motivoCorreccion.trim().length < 3} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{guardandoCorreccion ? <LoaderCircle size={16} className="animate-spin"/> : <Save size={16}/>}Guardar corrección</button></div>

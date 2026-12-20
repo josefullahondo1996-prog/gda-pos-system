@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Bike, Bell, Check, ChefHat, ChevronDown, CircleDollarSign, ClipboardList, Clock3,
   LoaderCircle, MapPin, Minus, Plus, Search, ShoppingBag, ShoppingCart, Table2, Trash2,
@@ -11,6 +11,7 @@ import { useConfiguracionEmpresa } from './utils/useConfiguracionEmpresa';
 import { useNotificacion } from './NotificacionContext';
 import PizzaCustomizer from './PizzaCustomizer';
 import MapaDelivery, { zonaEnCoordenadas } from './MapaDelivery';
+import { agregarLineaPizza } from './utils/restauranteComanda';
 
 const dinero = (valor) => `Gs ${Number(valor || 0).toLocaleString('es-PY', { maximumFractionDigits: 0 })}`;
 const PESTANAS = [
@@ -84,7 +85,9 @@ function PedidoWebPOSCard({ pedido, alAceptar, alRechazar, guardando }) {
 }
 
 export default function RestaurantePOS() {
-  const navigate = useNavigate();
+  const navegar = useNavigate();
+  const location = useLocation();
+  const mesaDesdeMapa = useRef(location.state?.restauranteMesa || null);
   const empresa = useEmpresaInfo();
   const empresaId = empresa?.id;
   const { ajustes } = useConfiguracionEmpresa(empresaId);
@@ -93,9 +96,12 @@ export default function RestaurantePOS() {
   const [catalogoId, setCatalogoId] = useState('');
   const [mesas, setMesas] = useState([]);
   const [pedidosAbiertos, setPedidosAbiertos] = useState([]);
+  const [errorCuentas, setErrorCuentas] = useState('');
+  const envioEnCurso = useRef(false);
+  const actualizarCuentasRef = useRef(null);
   const [mesaId, setMesaId] = useState('');
   const [tipoDestino, setTipoDestino] = useState('');
-  const [modalDestino, setModalDestino] = useState(true);
+  const [modalDestino, setModalDestino] = useState(!mesaDesdeMapa.current);
   const [filtroMesas, setFiltroMesas] = useState('todas');
   const [busquedaMesa, setBusquedaMesa] = useState('');
   const [filtroCuenta, setFiltroCuenta] = useState('todas');
@@ -127,6 +133,17 @@ export default function RestaurantePOS() {
   const [guardandoPedidoWeb, setGuardandoPedidoWeb] = useState('');
   const [pedidoWebRechazo, setPedidoWebRechazo] = useState(null);
   const [motivoRechazoWeb, setMotivoRechazoWeb] = useState('');
+
+  const navigate = (ruta, opciones) => {
+    if (carrito.length && !window.confirm('Hay una comanda sin enviar. ¿Querés salir y descartarla?')) return;
+    navegar(ruta, opciones);
+  };
+  useEffect(() => {
+    if (!carrito.length) return undefined;
+    const proteger = (event) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', proteger);
+    return () => window.removeEventListener('beforeunload', proteger);
+  }, [carrito.length]);
 
   const cargarPedidosWeb = async () => {
     if (!empresaId) return;
@@ -186,7 +203,12 @@ export default function RestaurantePOS() {
       }
       const list = data || [];
       setCatalogos(list);
-      const seleccionado = list.find((item) => String(item.id) === String(ajustes.restaurant_catalogo_qr_id)) || list[0];
+      const seleccionado = list.find((item) => String(item.id) === String(mesaDesdeMapa.current?.catalogo_id))
+        || list.find((item) => String(item.id) === String(ajustes.restaurant_catalogo_qr_id)) || list[0];
+      if (mesaDesdeMapa.current && !list.some((item) => String(item.id) === String(mesaDesdeMapa.current.catalogo_id))) {
+        mesaDesdeMapa.current = null;
+        setModalDestino(true);
+      }
       setCatalogoId(seleccionado ? String(seleccionado.id) : '');
       setCargando(false);
     })();
@@ -208,8 +230,6 @@ export default function RestaurantePOS() {
       setError('');
       const consultas = [
         supabase.from('catalogos_qr_mesas').select('id,nombre,public_token,activo').eq('empresa_id', empresaId).eq('catalogo_id', catalogo.id).eq('activo', true).order('nombre'),
-        supabase.from('pedidos').select('id,numero_pedido,mesa_id,mesa_nombre,estado,total,creado_en,items,nota').eq('empresa_id', empresaId).eq('origen', 'catalogo_qr_mesa').neq('estado', 'cancelado').order('creado_en', { ascending: false }).limit(250),
-        supabase.from('pedidos_qr_ventas').select('pedido_id').eq('empresa_id', empresaId),
         supabase.from('productos').select('id,nombre,codigo,descripcion,precio_venta,stock_actual,imagen_url,categoria,marca,activo').eq('empresa_id', empresaId).eq('activo', true).order('nombre').limit(1000),
         supabase.from('pizzas').select('id,producto_id,activo,destacado,visible_catalogo,permitir_mitad_mitad,max_sabores').eq('empresa_id', empresaId),
         supabase.from('pizza_presentaciones').select('id,pizza_id,nombre,diametro_cm,precio_venta,precio_promocional,disponible,orden').eq('empresa_id', empresaId).eq('disponible', true).order('orden'),
@@ -220,8 +240,8 @@ export default function RestaurantePOS() {
       if (catalogo.ubicacion_id) consultas.push(supabase.from('producto_stock_ubicacion').select('producto_id,cantidad').eq('empresa_id', empresaId).eq('ubicacion_id', catalogo.ubicacion_id));
       const results = await Promise.all(consultas);
       if (!vigente) return;
-      const [rMesas, rPedidos, rCobros, rProductos, rPizzas, rPresentaciones, rGrupos, rAdicionales, rFotos, rStock] = results;
-      const failure = rMesas.error || rProductos.error;
+      const [rMesas, rProductos, rPizzas, rPresentaciones, rGrupos, rAdicionales, rFotos, rStock] = results;
+      const failure = rMesas.error || rProductos.error || rPizzas.error || rPresentaciones.error || rGrupos.error || rAdicionales.error || rStock?.error;
       if (failure) {
         setError(`No se pudo preparar el menú: ${failure.message}`);
         setMesas([]);
@@ -239,8 +259,12 @@ export default function RestaurantePOS() {
           catalogo,
         });
         setMesas(rMesas.data || []);
-        const cobrados = new Set((rCobros?.data || []).map((item) => String(item.pedido_id)));
-        setPedidosAbiertos((rPedidos?.data || []).filter((pedido) => !cobrados.has(String(pedido.id))));
+        if (mesaDesdeMapa.current) {
+          const mesa = (rMesas.data || []).find((item) => String(item.id) === String(mesaDesdeMapa.current.id));
+          if (mesa) { setTipoDestino('mesa'); setMesaId(String(mesa.id)); setModalDestino(false); }
+          else setModalDestino(true);
+          mesaDesdeMapa.current = null;
+        }
         setMesaId((actual) => (rMesas.data || []).some((mesa) => String(mesa.id) === String(actual)) ? actual : '');
         setProductos(menu);
       }
@@ -249,6 +273,43 @@ export default function RestaurantePOS() {
     cargarMenu();
     return () => { vigente = false; };
   }, [empresaId, catalogo]);
+
+  // La cocina y el POS comparten las comandas. Consultar también los cobros
+  // evita mostrar cuentas cerradas; el intervalo cubre instalaciones sin Realtime.
+  useEffect(() => {
+    if (!empresaId || !catalogo?.id) {
+      setPedidosAbiertos([]);
+      return undefined;
+    }
+    let activo = true;
+    let revision = 0;
+    const actualizar = async () => {
+      const solicitud = ++revision;
+      try {
+        const [pedidos, cobros] = await Promise.all([
+          supabase.from('pedidos').select('id,numero_pedido,mesa_id,mesa_nombre,estado,total,creado_en,items,nota')
+            .eq('empresa_id', empresaId).eq('origen', 'catalogo_qr_mesa')
+            .in('estado', ['pendiente', 'en_preparacion', 'completado']).order('creado_en', { ascending: false }),
+          supabase.from('pedidos_qr_ventas').select('pedido_id').eq('empresa_id', empresaId),
+        ]);
+        if (!activo || solicitud !== revision) return;
+        if (pedidos.error || cobros.error) throw pedidos.error || cobros.error;
+        const cobrados = new Set((cobros.data || []).map((item) => String(item.pedido_id)));
+        setPedidosAbiertos((pedidos.data || []).filter((pedido) => !cobrados.has(String(pedido.id))));
+        setErrorCuentas('');
+      } catch (err) {
+        if (activo && solicitud === revision) setErrorCuentas(`No se pudieron actualizar las cuentas: ${err.message || 'Error de conexión'}`);
+      }
+    };
+    actualizarCuentasRef.current = actualizar;
+    actualizar();
+    const canal = supabase.channel(`restaurante-pos-cuentas-${empresaId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos', filter: `empresa_id=eq.${empresaId}` }, actualizar)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos_qr_ventas', filter: `empresa_id=eq.${empresaId}` }, actualizar)
+      .subscribe();
+    const timer = window.setInterval(actualizar, 20000);
+    return () => { activo = false; actualizarCuentasRef.current = null; window.clearInterval(timer); supabase.removeChannel(canal); };
+  }, [empresaId, catalogo?.id]);
 
   useEffect(() => {
     if (!catalogo?.public_token) { setZonasDelivery([]); return; }
@@ -323,6 +384,7 @@ export default function RestaurantePOS() {
     && `${cuenta.mesa.nombre} ${cuenta.pedidos.map((pedido) => pedido.numero_pedido || '').join(' ')}`
       .toLocaleLowerCase('es').includes(busquedaCuenta.trim().toLocaleLowerCase('es')));
   const cuentaSeleccionada = cuentasMesa.find((cuenta) => cuenta.id === cuentaSeleccionadaId) || null;
+  const cuentaDestino = tipoDestino === 'mesa' ? cuentasMesa.find((cuenta) => String(cuenta.mesa.id) === String(mesaId)) : null;
   const mesasFiltradas = mesas.filter((mesa) => {
     const ocupada = pedidosPorMesa.has(mesa.id);
     return (filtroMesas === 'todas' || (filtroMesas === 'ocupadas' ? ocupada : !ocupada))
@@ -356,20 +418,8 @@ export default function RestaurantePOS() {
   const agregarPizza = (seleccion) => {
     const producto = pizzaConfig;
     if (!producto) return;
-    setCarrito((actual) => {
-      const existente = actual.find((item) => String(item.producto_id) === String(producto.id));
-      const linea = {
-        linea_id: crypto.randomUUID(),
-        producto_id: producto.id,
-        nombre: seleccion.nombre,
-        codigo: producto.codigo,
-        precio_unitario: Number(seleccion.precio) || 0,
-        cantidad: (existente?.cantidad || 0) + 1,
-        stock_disponible: null,
-        configuracion_pizza: seleccion.configuracion_pizza,
-      };
-      return existente ? actual.map((item) => String(item.producto_id) === String(producto.id) ? linea : item) : [...actual, linea];
-    });
+    const id = crypto.randomUUID();
+    setCarrito((actual) => agregarLineaPizza(actual, producto, seleccion, () => id));
     setPizzaConfig(null);
   };
   const cambiarCantidad = (lineaId, cambio) => setCarrito((actual) => actual.flatMap((item) => {
@@ -382,6 +432,7 @@ export default function RestaurantePOS() {
 
   const enviarComanda = async (event) => {
     event.preventDefault();
+    if (envioEnCurso.current) return;
     setError('');
     setPedidoCreado(null);
     if (!catalogo) return setError('Configurá y activá un catálogo QR para restaurante antes de tomar pedidos.');
@@ -394,14 +445,15 @@ export default function RestaurantePOS() {
     if (tipoDestino === 'delivery' && metodoPagoDelivery === 'tarjeta' && !pagosDelivery.acepta_tarjeta) return setError('Este negocio no tiene habilitado el cobro con tarjeta para delivery.');
     if (tipoDestino === 'delivery' && metodoPagoDelivery === 'efectivo' && !pagosDelivery.acepta_efectivo) return setError('Este negocio no tiene habilitado el pago en efectivo para delivery.');
     if (!carrito.length) return setError('Agregá al menos un producto a la comanda.');
+    envioEnCurso.current = true;
     setEnviando(true);
+    try {
     const items = carrito.map((item) => ({ producto_id: item.producto_id, cantidad: item.cantidad, ...(item.configuracion_pizza ? { configuracion_pizza: item.configuracion_pizza } : {}) }));
     const { data, error: rpcError } = tipoDestino === 'mesa'
       ? await supabase.rpc('crear_pedido_mesa_qr_publico', { p_token: mesaSeleccionada.public_token, p_items: items, p_nota: nota.trim() || null })
       : tipoDestino === 'delivery'
         ? await supabase.rpc('crear_pedido_delivery_qr_publico', { p_token: catalogo.public_token, p_cliente_nombre: nombreCliente.trim(), p_cliente_telefono: telefonoCliente.trim(), p_items: items, p_nota: nota.trim() || null, p_direccion: direccionDelivery.trim(), p_zona_id: zonaDelivery?.id || null, p_latitud: ubicacionDelivery?.[0] ?? null, p_longitud: ubicacionDelivery?.[1] ?? null, p_sin_ubicacion: false, p_destinatario: null, p_destinatario_telefono: null, p_pago_con: null, p_metodo_pago: metodoPagoDelivery, p_comprobante_path: null })
         : await supabase.rpc('crear_pedido_catalogo_qr_publico', { p_token: catalogo.public_token, p_cliente_nombre: nombreCliente.trim(), p_cliente_telefono: telefonoCliente.trim(), p_items: items, p_nota: nota.trim() || null });
-    setEnviando(false);
     if (rpcError) {
       const message = rpcError.message || 'Error desconocido';
       setError(message.includes('STOCK_INSUFICIENTE')
@@ -412,11 +464,18 @@ export default function RestaurantePOS() {
       return;
     }
     setPedidoCreado(data);
-    if (data?.id && tipoDestino === 'mesa' && mesaSeleccionada) setPedidosAbiertos((actuales) => [{ id: data.id, mesa_id: mesaSeleccionada.id, mesa_nombre: mesaSeleccionada.nombre, total: data.total, estado: 'pendiente', creado_en: new Date().toISOString() }, ...actuales]);
+    if (tipoDestino === 'mesa') actualizarCuentasRef.current?.();
     setCarrito([]);
     setNota('');
     if (tipoDestino !== 'mesa') { setNombreCliente(''); setTelefonoCliente(''); setDireccionDelivery(''); setUbicacionDelivery(null); setZonaElegidaId(''); }
     notificar.exito(`Comanda ${data?.numero_pedido || ''} enviada a cocina.`);
+    } catch (err) {
+      setError(`No se pudo confirmar el envío. Revisá las cuentas antes de reintentar. ${err.message || ''}`);
+      actualizarCuentasRef.current?.();
+    } finally {
+      envioEnCurso.current = false;
+      setEnviando(false);
+    }
   };
 
   const nombreDestino = tipoDestino === 'mesa' ? mesaSeleccionada?.nombre : tipoDestino === 'delivery' ? 'Delivery' : tipoDestino === 'retiro' ? 'Para llevar' : 'Sin destino';
@@ -443,7 +502,7 @@ export default function RestaurantePOS() {
       {PESTANAS.map(({ label, icon: Icon, path }) => { const activa = label === 'Pedidos web' ? vistaPOS === 'pedidos-web' : label === 'Cuenta' ? vistaPOS === 'cuenta' : vistaPOS === 'comanda' && label === 'Comanda'; const pendientesWeb = pedidosWeb.filter((pedido) => pedido.estado !== 'cancelado' && pedido.delivery_estado === 'recibido').length; return <button key={label} type="button" onClick={() => { if (label === 'Pedidos web') setVistaPOS('pedidos-web'); else if (label === 'Cuenta') setVistaPOS('cuenta'); else if (label === 'Comanda') setVistaPOS('comanda'); else if (path) navigate(path); }} aria-current={activa ? 'page' : undefined} className={`restaurant-module-tab relative flex items-center justify-center gap-1.5 rounded-md px-2 py-2.5 text-xs font-bold transition sm:text-sm ${activa ? 'is-active bg-orange-600 text-white shadow-sm' : 'text-slate-300 hover:bg-white/10 hover:text-white'}`}><Icon size={16}/><span>{label}</span>{label === 'Comanda' && vistaPOS === 'comanda' && <span className="rounded-full bg-white/20 px-1.5">{carrito.length}</span>}{label === 'Pedidos web' && pendientesWeb > 0 && <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-rose-600 px-1 text-[10px] text-white">{pendientesWeb > 99 ? '99+' : pendientesWeb}</span>}</button>; })}
     </nav>
 
-    {vistaPOS === 'cuenta' ? <section className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden bg-[#111b2d] text-slate-100 lg:grid-cols-[300px_minmax(0,1fr)]">
+    {vistaPOS === 'cuenta' ? <section className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto bg-[#111b2d] text-slate-100 lg:overflow-hidden lg:grid-cols-[300px_minmax(0,1fr)]">
       <aside className="flex min-h-0 flex-col border-b border-white/10 bg-slate-950/35 lg:border-b-0 lg:border-r">
         <div className="border-b border-white/10 p-3"><h1 className="text-sm font-bold">Cuentas <span className="ml-1 rounded-full bg-white/10 px-2 py-0.5 text-xs">{cuentasFiltradas.length}</span></h1>
           <label className="mt-3 block"><span className="sr-only">Buscar mesa o número de pedido</span><input value={busquedaCuenta} onChange={(event) => setBusquedaCuenta(event.target.value)} placeholder="Buscar mesa o pedido…" className="w-full rounded-md border border-white/15 bg-slate-900 px-3 py-2 text-sm text-white placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"/></label>
@@ -458,9 +517,11 @@ export default function RestaurantePOS() {
           {!cuentasFiltradas.length && <p className="rounded-lg border border-dashed border-white/15 p-5 text-center text-sm text-slate-400">{cargando ? 'Cargando cuentas…' : 'No hay cuentas que coincidan con la búsqueda.'}</p>}
         </div>
       </aside>
-      <section className="min-h-0 overflow-y-auto p-4 md:p-6">
+      <section className="min-h-64 overflow-y-auto p-4 md:p-6 lg:min-h-0">
+        {errorCuentas && <p role="alert" className="mb-3 rounded-lg bg-rose-950 p-3 text-sm text-rose-100">{errorCuentas}</p>}
         {cuentaSeleccionada ? <div className="mx-auto max-w-4xl space-y-4">
           <header className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-xl font-bold text-white">{cuentaSeleccionada.mesa.nombre}</h2><p className="mt-1 text-sm text-slate-400">{cuentaSeleccionada.pedidos.length} {cuentaSeleccionada.pedidos.length === 1 ? 'comanda abierta' : 'comandas abiertas'}</p></div><span className="rounded-md bg-white/10 px-3 py-1.5 text-sm font-semibold text-slate-200">{cuentaSeleccionada.lista ? 'Lista para cobrar' : 'En preparación'}</span></header>
+          <button type="button" onClick={() => navigate('/restaurante/mapa', { state: { restauranteMesaId: cuentaSeleccionada.mesa.id } })} className="rounded-md border border-white/20 px-3 py-2 text-sm font-semibold text-white hover:bg-white/10">Gestionar mesa · corregir, cancelar o mover</button>
           {cuentaSeleccionada.pedidos.map((pedido) => <article key={pedido.id} className="rounded-lg border border-slate-200 bg-white p-4 text-slate-900"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs font-semibold text-slate-500">{pedido.numero_pedido || `Pedido ${String(pedido.id).slice(0, 8)}`}</p><p className="mt-1 text-sm font-semibold">{new Date(pedido.creado_en).toLocaleString('es-PY')}</p></div><span className={`rounded px-2 py-1 text-xs font-semibold ${pedido.estado === 'completado' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{pedido.estado === 'completado' ? 'Lista' : 'En preparación'}</span></div>{Array.isArray(pedido.items) && pedido.items.length > 0 && <ul className="mt-3 divide-y divide-slate-100 border-y border-slate-100">{pedido.items.map((item, index) => <li key={`${pedido.id}-${index}`} className="flex justify-between gap-3 py-2 text-sm"><span><b>{item.cantidad}×</b> {item.nombre}</span><span className="shrink-0 tabular-nums text-slate-600">{dinero(item.subtotal ?? Number(item.precio_unitario || 0) * Number(item.cantidad || 0))}</span></li>)}</ul>}{pedido.nota && <p className="mt-3 rounded bg-amber-50 p-2 text-sm text-amber-900">Nota: {pedido.nota}</p>}<p className="mt-3 flex justify-between border-t border-slate-100 pt-3 text-sm"><span>Total de la comanda</span><strong className="tabular-nums">{dinero(pedido.total)}</strong></p></article>)}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-950/50 p-4"><div><p className="text-sm text-slate-300">Total de la cuenta</p><p className="mt-1 text-2xl font-bold tabular-nums text-white">{dinero(cuentaSeleccionada.total)}</p></div><div className="flex flex-wrap gap-2"><button type="button" onClick={() => { elegirDestino('mesa', cuentaSeleccionada.mesa); setVistaPOS('comanda'); }} className="rounded-md border border-white/20 px-3 py-2 text-sm font-semibold text-white hover:bg-white/10">Añadir comanda</button><button type="button" disabled={!cuentaSeleccionada.lista} onClick={() => navigate('/pos', { state: { pedidoRestaurante: { ids: cuentaSeleccionada.pedidos.map((pedido) => pedido.id) } } })} className="inline-flex items-center gap-2 rounded-md bg-orange-600 px-4 py-2 text-sm font-bold text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-45"><CircleDollarSign size={16}/>Cobrar cuenta</button></div></div>
           {!cuentaSeleccionada.lista && <p className="text-sm text-slate-400">El cobro se habilita cuando cocina marque todas las comandas como listas.</p>}
@@ -475,8 +536,8 @@ export default function RestaurantePOS() {
       {pedidosWeb.some((p) => p.estado === 'cancelado' || p.delivery_estado === 'cancelado') && <details className="rounded-xl border border-slate-200 bg-white p-4"><summary className="cursor-pointer font-bold text-slate-700">Rechazados ({pedidosWeb.filter((p) => p.estado === 'cancelado' || p.delivery_estado === 'cancelado').length})</summary><div className="mt-3 grid gap-3 lg:grid-cols-2">{pedidosWeb.filter((p) => p.estado === 'cancelado' || p.delivery_estado === 'cancelado').map((pedido) => <PedidoWebPOSCard key={pedido.id} pedido={pedido}/>)}</div></details>}</>}
       {pedidoWebRechazo && <div role="dialog" aria-modal="true" aria-labelledby="pedido-web-rechazo-pos" className="fixed inset-0 z-[130] grid place-items-center bg-slate-950/60 p-4"><form onSubmit={rechazarPedidoWeb} className="w-full max-w-md space-y-4 rounded-2xl bg-white p-5 shadow-2xl"><div><h2 id="pedido-web-rechazo-pos" className="text-lg font-black">Rechazar {pedidoWebRechazo.numero_pedido}</h2><p className="text-sm text-slate-500">El motivo quedará guardado en el pedido.</p></div><label className="block text-sm font-bold">Motivo<textarea required minLength={3} maxLength={500} value={motivoRechazoWeb} onChange={(e) => setMotivoRechazoWeb(e.target.value)} className="mt-1.5 min-h-24 w-full rounded-lg border border-slate-300 p-3 text-sm font-normal"/></label><div className="flex justify-end gap-2"><button type="button" onClick={() => setPedidoWebRechazo(null)} className="rounded-lg border px-4 py-2 text-sm font-bold">Volver</button><button type="submit" disabled={guardandoPedidoWeb === pedidoWebRechazo.id || motivoRechazoWeb.trim().length < 3} className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{guardandoPedidoWeb === pedidoWebRechazo.id ? 'Guardando…' : 'Confirmar rechazo'}</button></div></form></div>}
     </section> : <section className="min-h-0 flex-1 overflow-hidden bg-[#111b2d]">
-      <div className="grid h-full min-h-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_376px]">
-        <section className="flex min-h-0 min-w-0 flex-col overflow-hidden border-r border-white/10">
+      <div className="grid h-full min-h-0 grid-cols-1 overflow-y-auto lg:overflow-hidden lg:grid-cols-[minmax(0,1fr)_376px]">
+        <section className="flex min-h-[380px] min-w-0 flex-col overflow-hidden border-r border-white/10 lg:min-h-0">
           <div className="flex shrink-0 items-center gap-3 border-b border-white/10 px-3 py-1.5">
             <div className="flex gap-4"><button type="button" onClick={() => { setVistaProductos('menu'); setCategoria('Todas'); }} className={`border-b-2 px-2 py-2 text-sm font-bold ${vistaProductos === 'menu' ? 'border-orange-500 text-orange-300' : 'border-transparent text-slate-400'}`}>Menú</button><button type="button" onClick={() => { setVistaProductos('servicios'); setCategoria('Todas'); }} className={`border-b-2 px-2 py-2 text-sm font-bold ${vistaProductos === 'servicios' ? 'border-orange-500 text-orange-300' : 'border-transparent text-slate-400'}`}>Servicios</button></div>
             <label className="ml-auto flex items-center gap-2 text-xs font-semibold text-slate-300">Carta<select aria-label="Menú del restaurante" value={catalogoId} onChange={(event) => { setCatalogoId(event.target.value); setCarrito([]); setPedidoCreado(null); }} className="max-w-48 rounded bg-slate-800 px-2 py-1.5 text-xs text-white"><option value="">Elegir menú</option>{catalogos.map((item) => <option key={item.id} value={item.id}>{item.nombre}</option>)}</select></label>
@@ -503,6 +564,12 @@ export default function RestaurantePOS() {
           <div className="flex shrink-0 items-center gap-2 bg-slate-950 px-3 py-2 text-white"><strong className="mr-auto text-xs">{nombreDestino}</strong><button type="button" onClick={() => setModalDestino(true)} className="inline-flex items-center gap-1 rounded bg-blue-600 px-2 py-1.5 text-[10px] font-black"><MapPin size={12}/>Elegir</button><select aria-label="Seleccionar mesa" value={tipoDestino === 'mesa' ? mesaId : ''} onChange={(event) => { const mesa = mesas.find((item) => String(item.id) === String(event.target.value)); if (mesa) elegirDestino('mesa', mesa); }} className="max-w-28 rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-[10px] text-white"><option value="">Mesa…</option>{mesas.map((mesa) => <option key={mesa.id} value={mesa.id}>{mesa.nombre}</option>)}</select></div>
           <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3">{carrito.length ? carrito.map((item) => { const lineaId = item.linea_id || item.producto_id; return <article key={lineaId} className="rounded-lg border border-slate-200 bg-white p-3"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="font-bold text-slate-800">{item.nombre}</p><p className="mt-0.5 text-xs text-slate-500">{dinero(item.precio_unitario)} c/u</p></div><button type="button" aria-label={`Quitar ${item.nombre}`} onClick={() => setCarrito((actual) => actual.filter((linea) => String(linea.linea_id || linea.producto_id) !== String(lineaId)))} className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"><Trash2 size={15}/></button></div><div className="mt-2 flex items-center justify-between"><span className="text-sm font-black text-slate-900">{dinero(item.precio_unitario * item.cantidad)}</span><div className="flex items-center gap-2"><button type="button" aria-label="Quitar uno" onClick={() => cambiarCantidad(lineaId, -1)} className="grid h-7 w-7 place-items-center rounded-md border border-slate-300 bg-white"><Minus size={13}/></button><span className="min-w-5 text-center text-sm font-bold">{item.cantidad}</span><button type="button" aria-label="Agregar uno" disabled={item.stock_disponible != null && item.cantidad >= item.stock_disponible} onClick={() => cambiarCantidad(lineaId, 1)} className="grid h-7 w-7 place-items-center rounded-md bg-slate-900 text-white disabled:opacity-40"><Plus size={13}/></button></div></div></article>; }) : <div className="m-auto grid min-h-44 w-full place-items-center rounded-lg border border-dashed border-slate-300 bg-white p-5 text-center text-sm text-slate-500"><span><ShoppingCart size={24} className="mx-auto mb-2 text-slate-300"/>Sin pedido activo<br/><small>Elegí un destino y agregá productos.</small></span></div>}
           </div>
+          {errorCuentas && <p role="alert" className="mx-3 rounded bg-rose-50 p-2 text-xs text-rose-800">{errorCuentas}</p>}
+          {cuentaDestino && <div className="mx-3 mb-3 rounded-lg border border-blue-100 bg-blue-50 p-3 text-sm text-blue-950">
+            <div className="flex items-center justify-between gap-2"><strong>Cuenta de {cuentaDestino.mesa.nombre}</strong><strong className="tabular-nums">{dinero(cuentaDestino.total)}</strong></div>
+            <p className="mt-1 text-xs">{cuentaDestino.pedidos.length} {cuentaDestino.pedidos.length === 1 ? 'comanda enviada' : 'comandas enviadas'} · {cuentaDestino.lista ? 'Lista para cobrar' : 'En cocina'}</p>
+            <button type="button" onClick={() => { setCuentaSeleccionadaId(cuentaDestino.id); setVistaPOS('cuenta'); }} className="mt-2 rounded border border-blue-200 bg-white px-2 py-1 text-xs font-bold hover:bg-blue-100">Ver cuenta y cobrar</button>
+          </div>}
           <form onSubmit={enviarComanda} className="space-y-3 border-t border-slate-200 bg-white p-4">
             {tipoDestino !== 'mesa' && <div className="grid gap-2"><label className="block text-xs font-bold text-slate-600">Cliente<input required minLength={2} maxLength={120} value={nombreCliente} onChange={(event) => setNombreCliente(event.target.value)} placeholder="Nombre del cliente" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-normal"/></label><label className="block text-xs font-bold text-slate-600">Teléfono<input required minLength={8} maxLength={30} value={telefonoCliente} onChange={(event) => setTelefonoCliente(event.target.value)} placeholder="Ej.: 0981 234 567" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-normal"/></label></div>}
             {tipoDestino === 'delivery' && <div className="space-y-2 rounded-lg border border-blue-100 bg-blue-50 p-3"><label className="block text-xs font-bold text-blue-950">Dirección y referencia<textarea required minLength={5} maxLength={300} rows={2} value={direccionDelivery} onChange={(event) => setDireccionDelivery(event.target.value)} placeholder="Calle, número, barrio y referencia" className="mt-1 w-full rounded-lg border border-blue-200 bg-white p-2.5 text-sm font-normal"/></label>{zonasDelivery.length ? centroMapaDelivery ? <><p className="text-[11px] font-semibold text-blue-900">El mapa se centra en la cobertura configurada. Marcá la ubicación exacta del cliente para validar tarifa.</p><MapaDelivery modo="pin" zonas={zonasDelivery} punto={ubicacionDelivery} centroInicial={centroMapaDelivery} selectedZoneId={zonaDelivery?.id} onPuntoChange={(punto) => { setUbicacionDelivery(punto); const zona = zonaEnCoordenadas(punto, zonasDelivery); const plana = zonasDelivery.length === 1 && !(Number(zonasDelivery[0]?.radio_km) > 0) && (zonasDelivery[0]?.poligono || []).length < 3 ? zonasDelivery[0] : null; setZonaElegidaId(zona?.id || plana?.id || ''); }}/>{zonaDelivery ? <p className="rounded-lg bg-emerald-100 p-2 text-xs font-bold text-emerald-900">Cobertura: {zonaDelivery.nombre} · Envío {dinero(zonaDelivery.costo)}{zonaDelivery.distancia_km != null ? ` · ${Number(zonaDelivery.distancia_km).toFixed(1)} km` : ''}</p> : <p className="rounded-lg bg-amber-100 p-2 text-xs font-semibold text-amber-950">El punto debe quedar dentro de una zona de delivery activa.</p>}</> : <p className="rounded-lg bg-amber-100 p-2 text-xs font-semibold text-amber-950">Tus zonas no tienen centro ni polígono guardado. Configurá su ubicación en Restaurante → Delivery antes de registrar pedidos.</p> : <p className="rounded-lg bg-amber-100 p-2 text-xs font-semibold text-amber-950">Configurá al menos una zona de envío para registrar delivery desde este POS.</p>}{pagosDelivery.acepta_efectivo || pagosDelivery.acepta_tarjeta ? <label className="block text-xs font-bold text-blue-950">Pago al recibir<select value={metodoPagoDelivery} onChange={(event) => setMetodoPagoDelivery(event.target.value)} className="mt-1 w-full rounded-lg border border-blue-200 bg-white px-3 py-2.5 text-sm">{pagosDelivery.acepta_efectivo && <option value="efectivo">Efectivo</option>}{pagosDelivery.acepta_tarjeta && <option value="tarjeta">Tarjeta</option>}</select></label> : null}</div>}
