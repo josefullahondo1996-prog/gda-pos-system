@@ -698,7 +698,14 @@ const Inicio = ({ perfilUsuario, accionInicial }) => {
       const hora = ap.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
       return `Abierta hace ${horas}h ${minutos}min (desde ${hora})`;
     };
-    return cajasAbiertas.map((caja) => {
+    return [...cajasAbiertas]
+      .sort((a, b) => {
+        const aperturaA = Date.parse(a.fecha_apertura || '');
+        const aperturaB = Date.parse(b.fecha_apertura || '');
+        if (!Number.isFinite(aperturaA) || !Number.isFinite(aperturaB)) return 0;
+        return aperturaA - aperturaB;
+      })
+      .map((caja) => {
       const ventasDeCaja = ventasF.filter((v) => v.caja_id === caja.id);
       const totalVentasCaja = ventasDeCaja.reduce((a, v) => a + getNumericValue(v, ['total', 'monto', 'valor']), 0);
       const totalEfectivo = ventasDeCaja.filter((v) => (v.metodo_pago || '').toLowerCase() === 'efectivo').reduce((a, v) => a + getNumericValue(v, ['total']), 0);
@@ -1125,9 +1132,12 @@ const Inicio = ({ perfilUsuario, accionInicial }) => {
             <span className="bg-teal-100 text-teal-700 text-xs font-bold px-2.5 py-0.5 rounded-full">{cajasAbiertasConDatos.length}</span>
           </h3>
           <p className="text-[11px] text-slate-500 mb-2">{t('autoRefresh')}</p>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div
+            className="grid gap-3"
+            style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))' }}
+          >
               {cajasAbiertasConDatos.map((caja) => (
-                <div key={caja.id} className="min-h-[132px] w-full max-w-[310px] border border-slate-100 bg-white rounded-xl p-4 shadow-sm">
+                <div key={caja.id} className="min-h-[148px] w-full min-w-0 border border-slate-100 bg-white rounded-xl p-4 shadow-sm">
                   <p className="font-bold text-slate-800 text-sm flex items-center gap-1.5">
                     <span className="text-emerald-600">👤</span> {caja.usuarioMostrado}
                   </p>
