@@ -1,6 +1,7 @@
+import RestaurantePrecuenta from './RestaurantePrecuenta';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ChefHat, ClipboardList, Clock3, Download, ExternalLink, LayoutGrid, LoaderCircle, RefreshCw, Save, Settings2, UtensilsCrossed, X, CircleDollarSign, Pencil, Trash2, Search, CheckCircle2, Timer, Users, History as HistoryIcon, ArrowRightLeft, Truck } from 'lucide-react';
+import { ChefHat, ClipboardList, Clock3, Download, ExternalLink, LayoutGrid, LoaderCircle, RefreshCw, Save, Settings2, UtensilsCrossed, X, CircleDollarSign, Pencil, Trash2, Search, CheckCircle2, Timer, Users, History as HistoryIcon, ArrowRightLeft, Truck, Flame, Printer, Maximize2, Minimize2, MoreVertical } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { supabase } from './supabaseClient';
@@ -12,6 +13,7 @@ import HistorialDelivery from './HistorialDelivery';
 import RestaurantePOS from './RestaurantePOS';
 import EstacionesCocina from './EstacionesCocina';
 import { printKitchenTicket } from './utils/escposPrinter';
+import { idImpresora, planificarImpresionCocina } from './utils/restauranteImpresion';
 
 const URL_MESA = (token) => `${window.location.origin}/catalogo-qr/${token}`;
 const FECHA = (value) => new Date(value).toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit' });
@@ -42,12 +44,158 @@ function PedidoCard({ pedido, onAvanzar, onCancelar, onEditar, guardando, objeti
   const minutos = Math.max(0, Math.floor((ahora - new Date(pedido.creado_en).getTime()) / 60000));
   const fueraObjetivo = minutos > Number(objetivoMinutos || 20);
   return <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-    <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs font-bold uppercase tracking-wide text-orange-600">{esDelivery ? 'Delivery' : esRetiro ? 'Para llevar' : pedido.mesa_nombre || 'Pedido QR'} · {pedido.numero_pedido}</p><h3 className="mt-1 text-lg font-black text-slate-900">{pedido.estado === 'pendiente' ? 'Nuevo pedido' : pedido.estado === 'completado' ? (esDelivery ? 'Listo para despacho' : esRetiro ? 'Listo · cobrar en POS' : 'Listo para cobrar') : 'En preparación'}</h3></div><span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${fueraObjetivo ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-600'}`}><Clock3 size={13}/>{FECHA(pedido.creado_en)} · {minutos} min</span></div>
+    <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs font-bold uppercase tracking-wide text-orange-600">{esDelivery ? 'Delivery' : esRetiro ? 'Para llevar' : pedido.mesa_nombre || 'Pedido QR'} · {pedido.numero_pedido}</p><h3 className="mt-1 text-lg font-black text-slate-900">{pedido.estado === 'pendiente' ? 'Nuevo pedido' : pedido.estado === 'completado' ? (pedido.estacion_id ? 'Estación lista' : esDelivery ? 'Listo para despacho' : esRetiro ? 'Listo · cobrar en POS' : 'Listo para cobrar') : 'En preparación'}</h3></div><span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${fueraObjetivo ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-600'}`}><Clock3 size={13}/>{FECHA(pedido.creado_en)} · {minutos} min</span></div>
     {esDelivery && <div className="rounded-lg border border-blue-100 bg-blue-50 p-3 text-sm text-blue-950"><p className="font-bold">{pedido.cliente_nombre}{pedido.cliente_telefono ? ` · ${pedido.cliente_telefono}` : ''}</p><p className="mt-1">Entrega: {pedido.delivery_direccion || 'Dirección por confirmar'}</p></div>}
+    {pedido.estacion_nombre && <p className="mt-2 text-xs font-bold text-blue-700">{pedido.estacion_nombre}</p>}
     <div className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-100">{(pedido.items || []).map((item, index) => <div key={`${pedido.id}-${index}`} className="flex justify-between gap-3 px-3 py-2 text-sm"><span><b>{item.cantidad}×</b> {item.nombre}</span><span className="text-slate-500">{importe(item.subtotal)}</span></div>)}</div>
     {pedido.nota && <p className="mt-3 rounded-lg bg-amber-50 p-2.5 text-sm text-amber-900">Nota: {pedido.nota}</p>}
-    <div className="mt-3 flex items-center justify-between gap-3"><span className="font-bold text-slate-700">Total {importe(pedido.total)}</span><div className="flex flex-wrap justify-end gap-2">{!esDelivery && onEditar && <button type="button" disabled={guardando} onClick={() => onEditar(pedido)} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 px-3 py-2 text-sm font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-50"><Pencil size={14}/>Corregir</button>}{!esDelivery && onCancelar && <button disabled={guardando} onClick={() => onCancelar([pedido.id], pedido.mesa_nombre || 'pedido')} className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50">Cancelar</button>}{pedido.estado === 'completado' ? <span className="rounded-lg bg-emerald-100 px-3 py-2 text-sm font-bold text-emerald-800">{esDelivery ? pedido.delivery_estado === 'en_camino' ? 'Repartidor en camino' : pedido.delivery_estado === 'asignado' ? 'Repartidor asignado' : 'Listo · espera repartidor' : 'Listo · espera cobro'}</span> : <button disabled={guardando} onClick={() => onAvanzar(pedido, siguiente)} className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-bold text-white hover:bg-slate-700 disabled:opacity-50">{guardando ? 'Guardando…' : pedido.estado === 'pendiente' ? 'Comenzar preparación' : 'Marcar listo'}</button>}</div></div>
+    <div className="mt-3 flex items-center justify-between gap-3"><span className="font-bold text-slate-700">{pedido.estacion_id ? 'Subtotal estación' : 'Total'} {importe(pedido.total)}</span><div className="flex flex-wrap justify-end gap-2">{!esDelivery && onEditar && <button type="button" disabled={guardando} onClick={() => onEditar(pedido)} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 px-3 py-2 text-sm font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-50"><Pencil size={14}/>Corregir</button>}{!esDelivery && onCancelar && <button disabled={guardando} onClick={() => onCancelar([pedido.id], pedido.mesa_nombre || 'pedido')} className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50">Cancelar</button>}{pedido.estado === 'completado' ? <span className="rounded-lg bg-emerald-100 px-3 py-2 text-sm font-bold text-emerald-800">{pedido.estacion_id ? 'Estación completada' : esDelivery ? pedido.delivery_estado === 'en_camino' ? 'Repartidor en camino' : pedido.delivery_estado === 'asignado' ? 'Repartidor asignado' : 'Listo · espera repartidor' : 'Listo · espera cobro'}</span> : <button disabled={guardando} onClick={() => onAvanzar(pedido, siguiente)} className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-bold text-white hover:bg-slate-700 disabled:opacity-50">{guardando ? 'Guardando…' : pedido.estado === 'pendiente' ? 'Comenzar preparación' : 'Marcar listo'}</button>}</div></div>
   </article>;
+}
+
+function CocinaProTicket({ pedido, guardando, objetivoMinutos, empresaNombre, onAvanzar, onEditar, onCancelar, onImprimir }) {
+  const [ahora, setAhora] = useState(Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setAhora(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const minutos = Math.max(0, Math.floor((ahora - new Date(pedido.creado_en).getTime()) / 60000));
+  const fueraObjetivo = minutos > Number(objetivoMinutos || 20);
+  const lista = pedido.estado === 'completado';
+  const delivery = pedido.delivery_tipo === 'delivery';
+  const retiro = !pedido.mesa_id && pedido.delivery_tipo === 'retiro';
+  const destino = pedido.mesa_nombre || (delivery ? 'DELIVERY' : retiro ? 'RETIRO' : 'PEDIDO QR');
+  const numeroKOT = pedido.numero_pedido || String(pedido.id || '').slice(-6);
+  const siguiente = pedido.estado === 'pendiente' ? 'en_preparacion' : 'completado';
+  return <article className={`kitchen-pro-ticket${fueraObjetivo ? ' is-late' : ''}`}>
+    <header className="kitchen-pro-ticket-head">
+      <div className="kitchen-pro-ticket-title"><UtensilsCrossed size={25}/><h3>{destino}</h3></div>
+      <span className="kitchen-pro-ticket-time"><Clock3 size={18}/>{minutos} min</span>
+      <div className="kitchen-pro-ticket-tags">
+        {pedido.estacion_nombre && <span className="kitchen-tag kitchen-tag-station">{pedido.estacion_nombre}</span>}
+        <span className="kitchen-tag kitchen-tag-kot">KOT #{numeroKOT}</span>
+        {pedido.nota && <span className="kitchen-tag kitchen-tag-addition">+ ADICIÓN</span>}
+        {empresaNombre && <span className="kitchen-ticket-company"><Users size={14}/>{empresaNombre}</span>}
+      </div>
+    </header>
+    {delivery && <div className="kitchen-pro-delivery"><strong>{pedido.cliente_nombre || 'Pedido delivery'}</strong><span>{pedido.delivery_direccion || 'Dirección por confirmar'}</span></div>}
+    <div className="kitchen-pro-ticket-items">
+      {(pedido.items || []).map((item, index) => <div className="kitchen-pro-ticket-item" key={`${pedido.id}-${pedido.estacion_id || 'general'}-${index}`}>
+        <span className="kitchen-item-check" aria-hidden="true"/>
+        <span className="kitchen-item-quantity">{item.cantidad}×</span>
+        <strong>{item.nombre}</strong>
+      </div>)}
+      {pedido.nota && <p className="kitchen-pro-ticket-note">Nota: {pedido.nota}</p>}
+    </div>
+    <footer className="kitchen-pro-ticket-actions">
+      <div className="kitchen-pro-ticket-more">
+        {(onEditar || onCancelar) && <details>
+          <summary aria-label="Más acciones de la comanda" title="Más acciones"><MoreVertical size={19}/></summary>
+          <div className="kitchen-pro-ticket-menu">
+            {onEditar && <button type="button" disabled={guardando} onClick={() => onEditar(pedido)}><Pencil size={14}/>Corregir</button>}
+            {onCancelar && <button type="button" disabled={guardando} onClick={() => onCancelar([pedido.id], pedido.mesa_nombre || 'pedido')}><X size={14}/>Cancelar</button>}
+          </div>
+        </details>}
+      </div>
+      {lista
+        ? <span className="kitchen-pro-ticket-ready">{pedido.estacion_id ? 'Estación completada' : delivery ? 'Lista para despacho' : retiro ? 'Lista para retirar' : 'Lista para cobrar'}</span>
+        : <button type="button" className="kitchen-pro-ticket-advance" disabled={guardando} onClick={() => onAvanzar(pedido, siguiente)}><CheckCircle2 size={19}/>{guardando ? 'Guardando…' : siguiente === 'completado' ? 'Marcar listo' : 'Comenzar preparación'}</button>}
+      <button type="button" className="kitchen-pro-ticket-print" title="Imprimir comanda" aria-label="Imprimir comanda" onClick={() => onImprimir(pedido)}><Printer size={20}/></button>
+    </footer>
+  </article>;
+}
+
+function CocinaProBoard({
+  containerRef, estaciones, seleccionada, setSeleccionada, usuarioAuthId, tareas, pedidos, pendientes,
+  preparando, listos, cargando, objetivoMinutos, impresoras, impresora, configImpresionLista,
+  impresionAutomatica, estadoImpresion, onSeleccionarImpresora, onCambiarImpresion,
+  onAlternarPantalla, pantallaCompleta, reloj, actualizado, tamanoTexto, setTamanoTexto,
+  guardandoId, onAvanzar, onEditar, onCancelar, onImprimir, empresaNombre,
+}) {
+  const filtros = [{ id: 'todas', nombre: 'Todos' }];
+  if (usuarioAuthId && estaciones.some((estacion) => (estacion.usuarios || []).includes(usuarioAuthId))) {
+    filtros.push({ id: 'mis_estaciones', nombre: 'Mis estaciones' });
+  }
+  estaciones.forEach((estacion) => filtros.push({ id: String(estacion.id), nombre: estacion.nombre }));
+  if (tareas?.some((tarea) => tarea.estacion_id === 'sin_asignar')) filtros.push({ id: 'sin_asignar', nombre: 'Sin asignar' });
+
+  const contar = (filtro) => {
+    const activos = ['pendiente', 'en_preparacion'];
+    if (tareas === null) return filtro === 'todas' ? pedidos.filter((pedido) => activos.includes(pedido.estado)).length : 0;
+    const activas = tareas.filter((tarea) => activos.includes(tarea.estado));
+    if (filtro === 'todas') {
+      const pedidosConTareas = new Set(tareas.map((tarea) => String(tarea.pedido_id)));
+      return activas.length + pedidos.filter((pedido) => !pedidosConTareas.has(String(pedido.id)) && activos.includes(pedido.estado)).length;
+    }
+    if (filtro === 'mis_estaciones') {
+      const mias = new Set(estaciones.filter((estacion) => (estacion.usuarios || []).includes(usuarioAuthId)).map((estacion) => String(estacion.id)));
+      return activas.filter((tarea) => mias.has(String(tarea.estacion_id))).length;
+    }
+    if (filtro === 'sin_asignar') return activas.filter((tarea) => tarea.estacion_id === 'sin_asignar').length;
+    return activas.filter((tarea) => String(tarea.estacion_id) === filtro).length;
+  };
+
+  const relojTexto = reloj.toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  const actualizadoTexto = actualizado?.toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) || '—';
+  const imprimirCocina = impresoras.some((item) => String(item.id || `${item.name || ''}-${item.ip || ''}`) === String(impresora?.id || `${impresora?.name || ''}-${impresora?.ip || ''}`)) || estaciones.some((estacion) => estacion.impresora_id);
+  const renderTicket = (pedido) => <CocinaProTicket
+    key={`${pedido.id}-${pedido.estacion_id || 'general'}`}
+    pedido={pedido}
+    guardando={guardandoId === pedido.id}
+    objetivoMinutos={objetivoMinutos}
+    empresaNombre={empresaNombre}
+    onAvanzar={onAvanzar}
+    onEditar={pedido.estacion_id ? undefined : onEditar}
+    onCancelar={pedido.estacion_id ? undefined : onCancelar}
+    onImprimir={onImprimir}
+  />;
+
+  return <section ref={containerRef} className="restaurant-kitchen-screen" style={{ '--kitchen-item-font-size': `${tamanoTexto}px` }}>
+    <header className="restaurant-kitchen-topbar">
+      <div className="restaurant-kitchen-brand"><span><Flame size={25} fill="currentColor"/>Cocina</span>
+        <nav className="restaurant-kitchen-station-tabs" aria-label="Filtrar comandas por estación">
+          {filtros.map((filtro) => <button key={filtro.id} type="button" aria-pressed={seleccionada === filtro.id} disabled={tareas === null && filtro.id !== 'todas'} onClick={() => setSeleccionada(filtro.id)}>
+            {filtro.nombre}<span>{contar(filtro.id)}</span>
+          </button>)}
+        </nav>
+      </div>
+      <div className="restaurant-kitchen-controls">
+        <span className="restaurant-kitchen-updated"><i/>Actualizado {actualizadoTexto}</span>
+        <time className="restaurant-kitchen-clock">{relojTexto}</time>
+        <div className="restaurant-kitchen-font-controls" aria-label="Tamaño del texto de las comandas">
+          <button type="button" title="Reducir texto" aria-label="Reducir texto" disabled={tamanoTexto <= 16} onClick={() => setTamanoTexto((value) => Math.max(16, value - 2))}><span>A−</span></button>
+          <button type="button" title="Aumentar texto" aria-label="Aumentar texto" disabled={tamanoTexto >= 30} onClick={() => setTamanoTexto((value) => Math.min(30, value + 2))}><span>A+</span></button>
+        </div>
+        <button type="button" className="restaurant-kitchen-fullscreen" onClick={onAlternarPantalla}><span>{pantallaCompleta ? 'Salir de pantalla completa' : 'Pantalla completa'}</span>{pantallaCompleta ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}</button>
+      </div>
+    </header>
+
+    <details className="restaurant-kitchen-settings">
+      <summary><Settings2 size={15}/>Estaciones e impresión <span>Objetivo {objetivoMinutos} min</span></summary>
+      <div className="restaurant-kitchen-settings-body">
+        {tareas === null && <p role="alert" className="restaurant-kitchen-warning">El seguimiento por estación requiere la migración de cocina. Se muestra la cola general.</p>}
+        {tareas !== null && seleccionada !== 'todas' && <p className="restaurant-kitchen-info">Cada estación muestra sus productos. La comanda queda lista cuando todas las estaciones terminan.</p>}
+        <label>Impresora de cocina
+          <select value={impresora?.id || (impresora ? `${impresora.name || ''}-${impresora.ip || ''}` : '')} disabled={!configImpresionLista || !impresoras.length} onChange={(event) => onSeleccionarImpresora(event.target.value)}>
+            <option value="">Seleccionar impresora</option>{impresoras.map((item) => <option key={item.id || `${item.name}-${item.ip}`} value={item.id || `${item.name || ''}-${item.ip}`}>{item.name || item.ip} · {item.ip}</option>)}
+          </select>
+        </label>
+        <button type="button" disabled={!configImpresionLista || (!impresora && !imprimirCocina && !impresionAutomatica)} aria-pressed={impresionAutomatica} onClick={onCambiarImpresion} className={impresionAutomatica ? 'is-active' : ''}>{impresionAutomatica ? 'Impresión automática activa' : 'Activar impresión automática'}</button>
+        <p role="status">{!configImpresionLista ? 'Cargando impresoras…' : !impresoras.length ? 'No hay impresoras de red configuradas. Agregá una en Configuración → Impresoras de tickets.' : impresionAutomatica ? 'Impresión automática activa. Mantené PyPos y el puente de impresión abiertos.' : impresora ? `Impresora seleccionada: ${impresora.name || impresora.ip}.` : 'Elegí una impresora para habilitar la impresión automática.'}{estadoImpresion && <strong> {estadoImpresion}</strong>}</p>
+      </div>
+    </details>
+
+    {cargando ? <div className="restaurant-kitchen-empty"><LoaderCircle size={32} className="animate-spin"/><p>Cargando cocina…</p></div> : <div className="restaurant-kitchen-queues">
+      <section className="restaurant-kitchen-queue">
+        <h2 className="restaurant-kitchen-queue-title">EN PREPARACIÓN <span>{pendientes.length + preparando.length}</span></h2>
+        {pendientes.length + preparando.length ? <div className="restaurant-kitchen-ticket-grid">{[...pendientes, ...preparando].map(renderTicket)}</div> : <div className="restaurant-kitchen-empty"><ChefHat size={31}/><p>No hay pedidos en preparación</p></div>}
+      </section>
+      {listos.length > 0 && <section className="restaurant-kitchen-queue restaurant-kitchen-queue-ready">
+        <h2 className="restaurant-kitchen-queue-title">LISTOS <span>{listos.length}</span></h2>
+        <div className="restaurant-kitchen-ticket-grid">{listos.map(renderTicket)}</div>
+      </section>}
+    </div>}
+  </section>;
 }
 
 function CuentaMesaCard({ cuenta, onCobrar, onCancelar, onEditar, guardando }) {
@@ -64,13 +212,16 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
   const { ajustes } = useConfiguracionEmpresa(empresaId);
   const { notificar } = useNotificacion();
   const [mesas, setMesas] = useState([]);
+  const [gruposConfigurados, setGruposConfigurados] = useState([]);
   const [pedidos, setPedidos] = useState([]);
+  const [tareasCocina, setTareasCocina] = useState(null);
   const [pedidosCobrados, setPedidosCobrados] = useState([]);
   const [productosDisponibles, setProductosDisponibles] = useState([]);
   const [catalogos, setCatalogos] = useState([]);
   const [catalogoSeleccionado, setCatalogoSeleccionado] = useState('');
   const [mesaQr, setMesaQr] = useState(null);
   const [mesaDetalle, setMesaDetalle] = useState(null);
+  const [precuentaMesaId, setPrecuentaMesaId] = useState(null);
   const [mesaSeleccionadaId, setMesaSeleccionadaId] = useState(location.state?.restauranteMesaId || '');
   const [filtroMesas, setFiltroMesas] = useState('todas');
   const [busquedaMesas, setBusquedaMesas] = useState('');
@@ -91,6 +242,12 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
   const [motivoMovimiento, setMotivoMovimiento] = useState('');
   const [moviendoMesa, setMoviendoMesa] = useState(false);
   const [estacionSeleccionada, setEstacionSeleccionada] = useState('todas');
+  const [tamanoTextoCocina, setTamanoTextoCocina] = useState(21);
+  const [relojCocina, setRelojCocina] = useState(new Date());
+  const [actualizadoCocina, setActualizadoCocina] = useState(null);
+  const [pantallaCompletaCocina, setPantallaCompletaCocina] = useState(false);
+  const cocinaProRef = useRef(null);
+  const [usuarioAuthId, setUsuarioAuthId] = useState('');
   const [historial, setHistorial] = useState({ correcciones: [], cancelaciones: [], movimientos: [] });
   const [cargandoHistorial, setCargandoHistorial] = useState(false);
   const [errorHistorial, setErrorHistorial] = useState('');
@@ -103,27 +260,56 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
   const pedidosRealtimeRef = useRef(new Set());
   const colaImpresionRef = useRef([]);
   const procesandoImpresionRef = useRef(false);
-  const impresoraCocina = useMemo(() => impresorasCocina.find((item) => String(item.id || `${item.name || ''}-${item.ip}`) === impresoraCocinaId) || null, [impresorasCocina, impresoraCocinaId]);
+  const impresorasPorEstacion = (Array.isArray(ajustes.restaurante_estaciones) ? ajustes.restaurante_estaciones : [])
+    .some((e) => !e.impresion_pausada && e.impresora_id && impresorasCocina.some((p) => idImpresora(p) === String(e.impresora_id)));
+  const impresoraCocina = useMemo(() => impresorasCocina.find((item) => idImpresora(item) === impresoraCocinaId) || null, [impresorasCocina, impresoraCocinaId]);
+
+  useEffect(() => {
+    let vigente = true;
+    supabase.auth.getUser().then(({ data }) => { if (vigente) setUsuarioAuthId(data?.user?.id || ''); });
+    return () => { vigente = false; };
+  }, []);
+
+  useEffect(() => {
+    if (section !== 'cocina-pro') return undefined;
+    const timer = window.setInterval(() => setRelojCocina(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, [section]);
+
+  useEffect(() => {
+    const syncFullscreen = () => setPantallaCompletaCocina(document.fullscreenElement === cocinaProRef.current);
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
+  }, []);
 
   const cargar = useCallback(async () => {
     if (!empresaId) return;
     setCargando(true); setError('');
-    const [rMesas, rPedidos, rCatalogos, rCobros, rProductos] = await Promise.all([
+    const [rMesas, rPedidos, rCatalogos, rCobros, rProductos, rGrupos] = await Promise.all([
       supabase.from('catalogos_qr_mesas').select('*').eq('empresa_id', empresaId).order('nombre'),
       supabase.from('pedidos').select('*').eq('empresa_id', empresaId).order('creado_en', { ascending: false }).limit(250),
       section === 'configuracion' ? supabase.from('catalogos_qr').select('id,nombre,estado').eq('empresa_id', empresaId).eq('estado', 'Activo').order('nombre') : Promise.resolve({ data: [], error: null }),
       supabase.from('pedidos_qr_ventas').select('pedido_id,venta_id,estado_pago').eq('empresa_id', empresaId).order('creado_en', { ascending: false }).limit(250),
       supabase.from('productos').select('id,nombre,codigo,categoria,precio_venta,stock_actual,activo').eq('empresa_id', empresaId).eq('activo', true).order('nombre').limit(1000),
+      section === 'mapa' ? supabase.from('restaurante_grupos_mesas').select('id,nombre,orden').eq('empresa_id', empresaId).order('orden').order('nombre') : Promise.resolve({ data: [] }),
     ]);
     const failure = rMesas.error || rPedidos.error || rCobros.error || rCatalogos.error || rProductos.error;
     if (failure) setError(`No se pudo cargar Restaurante. Aplicá database/migration_pedidos_qr_mesa.sql, database/migration_cobro_pedidos_qr.sql y database/migration_restaurante_cuentas_qr.sql, además de las migraciones de Pedidos y Catálogo QR. ${failure.message}`);
     setMesas(rMesas.data || []);
+    setGruposConfigurados(rGrupos.data || []);
     setPedidos((rPedidos.data || []).filter(esPedidoRestaurante));
+    const idsCocina = (rPedidos.data || []).filter(esPedidoParaCocina).map((p) => p.id);
+    const consultaTareas = supabase.from('pedidos_cocina_estaciones')
+      .select('pedido_id,estacion_id,estacion_nombre,items,estado').eq('empresa_id', empresaId);
+    const { data: tareas, error: errorTareas } = await (idsCocina.length
+      ? consultaTareas.in('pedido_id', idsCocina) : consultaTareas.limit(0));
+    setTareasCocina(errorTareas ? null : (tareas || []));
     setPedidosCobrados(rCobros.data || []);
     setProductosDisponibles(rProductos.data || []);
     setCatalogos(rCatalogos.data || []);
     setCatalogoSeleccionado(ajustes.restaurant_catalogo_qr_id || '');
     setMinutosPreparacion(String(ajustes.restaurant_preparation_minutes || 20));
+    if (section === 'cocina-pro') setActualizadoCocina(new Date());
     setCargando(false);
   }, [empresaId, section, ajustes.restaurant_catalogo_qr_id, ajustes.restaurant_preparation_minutes]);
 
@@ -214,12 +400,19 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
     const nuevosIds = new Set(nuevos.map((pedido) => pedido.id));
     actuales.filter((pedido) => !nuevosIds.has(pedido.id)).forEach((pedido) => vistos.add(pedido.id));
     if (!impresionAutomatica) { actuales.forEach((pedido) => vistos.add(pedido.id)); return; }
-    if (!impresoraCocina) {
-      setEstadoImpresion('Seleccioná una impresora de red de cocina para habilitar el envío automático.');
+    actuales.forEach((pedido) => vistos.add(pedido.id));
+    const estaciones = Array.isArray(ajustes.restaurante_estaciones) ? ajustes.restaurante_estaciones : [];
+    const avisos = [];
+    if (tareasCocina === null && estaciones.length) {
+      setEstadoImpresion('No se pudo verificar la distribución por estación. Revisá la migración antes de imprimir.');
       return;
     }
-    actuales.forEach((pedido) => vistos.add(pedido.id));
-    nuevos.forEach((pedido) => colaImpresionRef.current.push({ pedido, impresora: impresoraCocina, empresa }));
+    nuevos.forEach((pedido) => {
+      const plan = planificarImpresionCocina(pedido, tareasCocina, estaciones, impresorasCocina, impresoraCocina);
+      avisos.push(...plan.avisos);
+      plan.trabajos.forEach((trabajo) => colaImpresionRef.current.push({ ...trabajo, empresa }));
+    });
+    if (avisos.length) setEstadoImpresion(avisos.join(' '));
     if (procesandoImpresionRef.current) return;
     procesandoImpresionRef.current = true;
     (async () => {
@@ -234,7 +427,7 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
       }
       procesandoImpresionRef.current = false;
     })();
-  }, [pedidos, cargando, configImpresionLista, impresionAutomatica, impresoraCocina, empresa]);
+  }, [pedidos, cargando, configImpresionLista, impresionAutomatica, impresoraCocina, impresorasCocina, empresa, tareasCocina, ajustes.restaurante_estaciones]);
 
   const cambiarImpresionAutomatica = () => {
     const siguiente = !impresionAutomatica;
@@ -247,6 +440,37 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
     setImpresoraCocinaId(id);
     try { if (empresaId) localStorage.setItem(`pypos-restaurante-impresora-${empresaId}`, id); } catch { /* la preferencia sigue activa durante esta sesión */ }
     setEstadoImpresion(id ? 'Impresora de cocina seleccionada para este equipo.' : 'Seleccioná una impresora para habilitar la impresión automática.');
+  };
+
+  const alternarPantallaCompletaCocina = async () => {
+    try {
+      if (document.fullscreenElement === cocinaProRef.current) await document.exitFullscreen();
+      else await cocinaProRef.current?.requestFullscreen();
+    } catch (error) {
+      notificar.error(`No se pudo abrir pantalla completa: ${error.message}`);
+    }
+  };
+
+  const imprimirComandaCocina = async (pedido) => {
+    const tareas = tareasCocina === null ? null : pedido.estacion_id
+      ? tareasCocina.filter((tarea) => tarea.pedido_id === pedido.id && String(tarea.estacion_id) === String(pedido.estacion_id))
+      : tareasCocina;
+    const plan = planificarImpresionCocina(pedido, tareas, estacionesCocina, impresorasCocina, impresoraCocina);
+    if (!plan.trabajos.length) {
+      const mensaje = plan.avisos.join(' ') || 'No hay una impresora habilitada para esta comanda.';
+      setEstadoImpresion(mensaje);
+      notificar.error(mensaje);
+      return;
+    }
+    try {
+      for (const trabajo of plan.trabajos) await printKitchenTicket(trabajo.impresora, trabajo.pedido, empresa || {});
+      setEstadoImpresion(`Último ticket enviado: ${pedido.numero_pedido || String(pedido.id).slice(0, 8)}.`);
+      notificar.exito('Comanda enviada a la impresora de cocina.');
+    } catch (error) {
+      const mensaje = `No se pudo imprimir la comanda: ${error.message}. Verificá el puente de impresión en esta computadora.`;
+      setEstadoImpresion(mensaje);
+      notificar.error(mensaje);
+    }
   };
 
   const idsPedidosCobrados = useMemo(() => new Set(pedidosCobrados.map((item) => item.pedido_id)), [pedidosCobrados]);
@@ -286,12 +510,14 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
   const gruposMesas = useMemo(() => {
     const grupos = new Map();
     mesasFiltradas.forEach((mesa) => {
-      const nombre = mesa.piso || mesa.salon || mesa.sector || 'Salón principal';
+      const grupo = gruposConfigurados.find((g) => g.id === mesa.grupo_id);
+      const nombre = grupo?.nombre || mesa.piso || mesa.salon || mesa.sector || 'Salón principal';
       if (!grupos.has(nombre)) grupos.set(nombre, []);
       grupos.get(nombre).push(mesa);
     });
-    return [...grupos.entries()].map(([nombre, items]) => ({ nombre, mesas: items }));
-  }, [mesasFiltradas]);
+    return [...grupos.entries()].map(([nombre, items]) => ({ nombre, mesas: items.sort((a,b) => (a.orden || 0) - (b.orden || 0) || a.nombre.localeCompare(b.nombre, 'es')) }))
+      .sort((a,b) => (gruposConfigurados.find((g) => g.nombre === a.nombre)?.orden ?? 999999) - (gruposConfigurados.find((g) => g.nombre === b.nombre)?.orden ?? 999999) || a.nombre.localeCompare(b.nombre, 'es'));
+  }, [mesasFiltradas, gruposConfigurados]);
   const mesaSeleccionada = mesas.find((mesa) => mesa.id === mesaSeleccionadaId) || null;
   const cuentaMesaSeleccionada = mesaSeleccionada ? cuentasPorMesa.get(mesaSeleccionada.id) || null : null;
   const cuentaListaSeleccionada = Boolean(cuentaMesaSeleccionada?.pedidos.length)
@@ -302,31 +528,24 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
   const pendientesDelivery = pedidosParaCocina.filter((pedido) => pedido.delivery_tipo === 'delivery' && pedido.delivery_estado === 'recibido');
   const preparando = pedidosActivos.filter((pedido) => pedido.estado === 'en_preparacion');
   const estacionesCocina = Array.isArray(ajustes.restaurante_estaciones) ? ajustes.restaurante_estaciones : [];
-  const categoriasPorProducto = useMemo(() => new Map(productosDisponibles.map((producto) => [String(producto.id), producto.categoria || ''])), [productosDisponibles]);
   const pedidosDeEstacion = useMemo(() => {
-    if (estacionSeleccionada === 'todas') return pedidosParaCocina;
-    const estacion = estacionesCocina.find((item) => item.id === estacionSeleccionada);
-    if (!estacion) return pedidosParaCocina;
-    const categorias = new Set(estacion.categorias || []);
-    return pedidosParaCocina.filter((pedido) => {
-      const items = Array.isArray(pedido.items) ? pedido.items : [];
-      const categoriasPedido = items.map((item) => categoriasPorProducto.get(String(item.producto_id))).filter(Boolean);
-      return categoriasPedido.length > 0 && categoriasPedido.length === items.length && categoriasPedido.every((categoria) => categorias.has(categoria));
+    if (tareasCocina === null) return estacionSeleccionada === 'todas' ? pedidosParaCocina : [];
+    return pedidosParaCocina.flatMap((pedido) => {
+      const tareas = tareasCocina.filter((tarea) => tarea.pedido_id === pedido.id);
+      if (!tareas.length) return estacionSeleccionada === 'todas' ? [pedido] : [];
+      return tareas.filter((tarea) => estacionSeleccionada === 'todas'
+        || (estacionSeleccionada === 'mis_estaciones'
+          ? estacionesCocina.some((e) => String(e.id) === tarea.estacion_id && (e.usuarios || []).includes(usuarioAuthId))
+          : tarea.estacion_id === estacionSeleccionada))
+        .map((tarea) => ({ ...pedido, items: tarea.items, estado: tarea.estado,
+          estacion_id: tarea.estacion_id, estacion_nombre: tarea.estacion_nombre,
+          total: (tarea.items || []).reduce((suma, item) => suma + Number(item.subtotal || 0), 0) }));
     });
-  }, [estacionSeleccionada, estacionesCocina, pedidosParaCocina, categoriasPorProducto]);
+  }, [estacionSeleccionada, pedidosParaCocina, tareasCocina, estacionesCocina, usuarioAuthId]);
   const pedidosActivosDeEstacion = pedidosDeEstacion.filter((pedido) => ['pendiente', 'en_preparacion'].includes(pedido.estado)).sort((a, b) => new Date(a.creado_en) - new Date(b.creado_en));
   const pendientesDeEstacion = pedidosActivosDeEstacion.filter((pedido) => pedido.estado === 'pendiente');
   const preparandoDeEstacion = pedidosActivosDeEstacion.filter((pedido) => pedido.estado === 'en_preparacion');
   const listosDeEstacion = pedidosDeEstacion.filter((pedido) => pedido.estado === 'completado').sort((a, b) => new Date(a.creado_en) - new Date(b.creado_en));
-  const resumenProductos = useMemo(() => {
-    const acumulado = new Map();
-    pedidosActivosDeEstacion.forEach((pedido) => (pedido.items || []).forEach((item) => {
-      const actual = acumulado.get(item.nombre) || { nombre: item.nombre, cantidad: 0, comandas: 0 };
-      actual.cantidad += Number(item.cantidad || 0); actual.comandas += 1; acumulado.set(item.nombre, actual);
-    }));
-    return [...acumulado.values()].sort((a, b) => b.cantidad - a.cantidad);
-  }, [pedidosActivosDeEstacion]);
-
   const cobrarCuenta = (cuenta) => navigate('/pos', { state: { pedidoRestaurante: { ids: cuenta.pedidos.map((pedido) => pedido.id) } } });
   const abrirComandaMesa = (mesa) => navigate('/restaurante/pos', { state: { restauranteMesa: { id: mesa.id, catalogo_id: mesa.catalogo_id } } });
 
@@ -406,7 +625,22 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
     notificar.exito('Pedido corregido. El cambio y el motivo quedaron registrados.');
   };
 
+  const avanzarEstacion = async (pedido, estado) => {
+    setGuardandoId(pedido.id);
+    const { error: err } = await supabase.rpc('avanzar_cocina_estacion', {
+      p_pedido_id: pedido.id, p_estacion_id: pedido.estacion_id, p_estado: estado,
+    });
+    if (err) notificar.error(`No se pudo actualizar la estación: ${err.message}`);
+    else { notificar.exito(estado === 'completado' ? 'Estación lista.' : 'Preparación iniciada.'); await cargar(); }
+    setGuardandoId('');
+  };
+
   const avanzarPedido = async (pedido, estado) => {
+    const tareas = tareasCocina?.filter((tarea) => tarea.pedido_id === pedido.id);
+    if (tareas?.length) {
+      if (tareas.length > 1) { navigate('/restaurante/cocina-pro'); return notificar.error('Terminá cada estación desde Cocina Pro.'); }
+      return avanzarEstacion({ ...pedido, estacion_id: tareas[0].estacion_id }, estado);
+    }
     setGuardandoId(pedido.id);
     const cambios = { estado, actualizado_en: new Date().toISOString() };
     if (pedido.delivery_tipo === 'delivery' && estado === 'en_preparacion' && pedido.delivery_estado === 'recibido') {
@@ -454,7 +688,7 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
   };
 
   if (section === 'pos') return <div className="h-full min-h-0 w-full"><RestaurantePOS /></div>;
-  if (section === 'estaciones') return <div className="mx-auto w-full max-w-7xl space-y-5 p-4 md:p-6"><header className="rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-orange-950 p-5 text-white shadow-lg"><p className="text-xs font-bold uppercase tracking-[.18em] text-orange-300">Configuraciones del restaurante</p><h1 className="mt-1 text-2xl font-black">Estaciones de Cocina</h1><p className="mt-2 text-sm text-slate-300">Organizá las categorías de productos que prepara cada área.</p></header><EstacionesCocina /></div>;
+  if (section === 'estaciones') return <div className="restaurant-admin restaurant-stations w-full space-y-4 p-3"><header className="restaurant-page-heading"><h1>Estaciones de Cocina</h1><span>Administrá las estaciones de preparación</span></header><EstacionesCocina /></div>;
 
   const activeTab = SECCIONES.find((item) => item.id === section) || SECCIONES[0];
   const solicitudesDeSeccion = section === 'mapa'
@@ -464,8 +698,8 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
       : ['pedidos', 'cocina-pro'].includes(section)
         ? pendientes.length
         : 0;
-  return <div className="restaurant-page mx-auto w-full max-w-[1600px] space-y-4 p-3 md:p-5">
-    <header className="rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-orange-950 p-5 text-white shadow-lg md:p-7"><div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-white/10"><UtensilsCrossed size={22}/></span><div><p className="text-xs font-bold uppercase tracking-[.18em] text-orange-300">Operación gastronómica</p><h1 className="text-2xl font-black">Restaurante · {activeTab.label}</h1></div></div>{solicitudesDeSeccion > 0 && <span aria-label={`${solicitudesDeSeccion} solicitudes nuevas`} className="inline-flex h-8 min-w-8 items-center justify-center rounded-full bg-rose-600 px-2 text-sm font-black text-white shadow">{solicitudesDeSeccion > 99 ? '99+' : solicitudesDeSeccion}</span>}</div><p className="mt-3 max-w-3xl text-sm text-slate-300">Administrá mesas, recibí pedidos QR y coordiná la preparación desde una pantalla compartida.</p></header>
+  return <div className="restaurant-page restaurant-admin w-full space-y-4 p-3">
+    <header className="restaurant-page-heading"><h1>{{mapa:'Mapa de Mesas',pedidos:'Pedidos en Cocina','cocina-pro':'Cocina Pro',delivery:'Delivery',historial:'Historial',configuracion:'Configuración'}[section] || 'Restaurante'}</h1><span>{{mapa:'Estado y cuentas de las mesas',pedidos:'Administrá las comandas del restaurante','cocina-pro':'Cola de preparación en tiempo real',delivery:'Zonas y repartidores',historial:'Cambios y cancelaciones',configuracion:'Configuración del restaurante'}[section]}</span></header>
     {error && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{error}</div>}
 
     {section === 'delivery' ? <DeliveryRestaurante section={deliveryView}/> : section === 'historial' ? (
@@ -491,12 +725,8 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
       </form>
     ) : section === 'mapa' ? (
       <>
-        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-black text-slate-900">Mapa de mesas</h2>
-              <p className="text-sm text-slate-500">Estado de las mesas en tiempo real.</p>
-            </div>
+        <section className="restaurant-map-filters rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-end gap-3">
             <button type="button" onClick={cargar} disabled={cargando} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-700 disabled:opacity-50">
               <RefreshCw size={15} className={cargando ? 'animate-spin' : ''}/>Actualizar
             </button>
@@ -531,7 +761,7 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
           </div>
         </section>
         {cargando ? <div className="rounded-xl bg-white p-12 text-center text-slate-500"><LoaderCircle className="mx-auto animate-spin"/></div> : mesas.length ? mesasFiltradas.length ? (
-          <section className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+          <section className="restaurant-map-layout grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
             <div className="min-w-0 space-y-5">
               {gruposMesas.map((grupo) => (
                 <section key={grupo.nombre} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -539,7 +769,7 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
                     <h3 className="flex items-center gap-2 font-bold text-slate-800"><LayoutGrid size={16} className="text-orange-600"/>{grupo.nombre}</h3>
                     <span className="text-xs font-semibold text-slate-500">{grupo.mesas.length} {grupo.mesas.length === 1 ? 'mesa' : 'mesas'}</span>
                   </header>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                  <div className="restaurant-table-grid grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                     {grupo.mesas.map((mesa) => {
                       const cuenta = cuentasPorMesa.get(mesa.id);
                       const lista = Boolean(cuenta && cuenta.pedidos.length) && cuenta.pedidos.every((pedido) => pedido.estado === 'completado');
@@ -548,7 +778,7 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
                       const seleccionada = mesaSeleccionadaId === mesa.id;
                       const estiloEstado = !mesa.activo && !cuenta ? 'border-slate-300 bg-slate-100 text-slate-500' : lista ? 'border-blue-300 bg-blue-50 text-blue-800' : cuenta ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-emerald-300 bg-white text-emerald-800';
                       return (
-                        <button key={mesa.id} type="button" aria-pressed={seleccionada} onClick={() => setMesaSeleccionadaId(mesa.id)} className={['min-h-28 rounded-lg border p-3 text-left shadow-sm transition-colors hover:border-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-600 focus-visible:ring-offset-2', estiloEstado, seleccionada ? 'ring-2 ring-orange-600 ring-offset-2' : ''].filter(Boolean).join(' ')}>
+                        <button key={mesa.id} type="button" aria-pressed={seleccionada} onClick={() => setMesaSeleccionadaId(mesa.id)} className={['restaurant-table-tile min-h-28 rounded-lg border p-3 text-left shadow-sm transition-colors hover:border-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-600 focus-visible:ring-offset-2', estiloEstado, seleccionada ? 'ring-2 ring-orange-600 ring-offset-2' : ''].filter(Boolean).join(' ')}>
                           <span className="flex items-center justify-between gap-1"><span className="text-base font-bold">{mesa.nombre}</span><span className="rounded-full bg-white/80 px-2 py-1 text-[11px] font-bold">{lista ? 'Por cobrar' : cuenta ? 'Ocupada' : mesa.activo ? 'Libre' : 'Desactivada'}</span></span>
                           {cuenta ? <><span className="mt-2 block text-xs font-semibold text-slate-600">{masAntiguo} min · {cuenta.pedidos.length} {cuenta.pedidos.length === 1 ? 'comanda' : 'comandas'}</span><span className="mt-1 block text-sm font-black">{importe(total)}</span></> : <span className="mt-3 block text-xs font-semibold text-slate-500">{mesa.activo ? 'Sin pedido abierto' : 'Mesa desactivada'}</span>}
                         </button>
@@ -558,7 +788,7 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
                 </section>
               ))}
             </div>
-            <aside aria-label="Detalle de mesa seleccionada" className="min-h-[280px] rounded-xl border border-slate-200 bg-white p-4 shadow-sm xl:sticky xl:top-4">
+            <aside aria-label="Detalle de mesa seleccionada" className="restaurant-map-detail min-h-[280px] rounded-xl border border-slate-200 bg-white p-4 shadow-sm xl:sticky xl:top-4">
               {mesaSeleccionada ? (
                 <>
                   <header className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
@@ -579,6 +809,7 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
                       })}
                       <div className="flex items-center justify-between border-t border-slate-200 pt-3"><span className="font-bold text-slate-700">Total mesa</span><strong className="text-lg font-black text-orange-700">{importe(totalMesaSeleccionada)}</strong></div>
                       <div className="grid grid-cols-2 gap-2">
+                        <button type="button" onClick={() => setPrecuentaMesaId(mesaSeleccionada.id)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700">Ver pre-cuenta</button>
                         <button type="button" onClick={() => abrirComandaMesa(mesaSeleccionada)} className="col-span-2 rounded-lg bg-orange-500 px-3 py-2.5 text-sm font-bold text-white hover:bg-orange-600">Añadir comanda</button>
                         <button type="button" onClick={() => abrirCancelacion(cuentaMesaSeleccionada.pedidos.map((pedido) => pedido.id), mesaSeleccionada.nombre)} className="col-span-2 rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50">Cancelar cuenta</button>
                         <button type="button" onClick={() => setMesaQr(mesaSeleccionada)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700">Ver QR</button>
@@ -600,22 +831,49 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
       </>
     ) : section === 'pedidos' ? (
       <>
-        <div className="grid gap-3 sm:grid-cols-3"><div className="rounded-xl border bg-white p-4"><p className="text-xs font-bold uppercase text-slate-500">Pedidos activos</p><p className="mt-1 text-2xl font-black">{pedidosActivos.length}</p></div><div className="rounded-xl border border-amber-200 bg-amber-50 p-4"><p className="text-xs font-bold uppercase text-amber-700">Nuevos</p><p className="mt-1 text-2xl font-black text-amber-900">{pendientes.length}</p></div><div className="rounded-xl border border-blue-200 bg-blue-50 p-4"><p className="text-xs font-bold uppercase text-blue-700">Preparando</p><p className="mt-1 text-2xl font-black text-blue-900">{preparando.length}</p></div></div>
+        <div className="restaurant-order-summary grid gap-3 sm:grid-cols-3"><div className="rounded-xl border bg-white p-4"><p className="text-xs font-bold uppercase text-slate-500">Pedidos activos</p><p className="mt-1 text-2xl font-black">{pedidosActivos.length}</p></div><div className="rounded-xl border border-amber-200 bg-amber-50 p-4"><p className="text-xs font-bold uppercase text-amber-700">Nuevos</p><p className="mt-1 text-2xl font-black text-amber-900">{pendientes.length}</p></div><div className="rounded-xl border border-blue-200 bg-blue-50 p-4"><p className="text-xs font-bold uppercase text-blue-700">Preparando</p><p className="mt-1 text-2xl font-black text-blue-900">{preparando.length}</p></div></div>
         {cargando ? <p className="rounded-xl bg-white p-10 text-center text-slate-500">Cargando pedidos…</p> : pedidosActivos.length ? <div className="grid gap-4 lg:grid-cols-2">{pedidosActivos.map((pedido) => <PedidoCard key={pedido.id} pedido={pedido} onAvanzar={avanzarPedido} onCancelar={abrirCancelacion} onEditar={abrirCorreccion} guardando={guardandoId === pedido.id} objetivoMinutos={ajustes.restaurant_preparation_minutes}/>)}</div> : <div className="rounded-xl border border-dashed bg-white p-10 text-center text-slate-500"><ClipboardList className="mx-auto text-slate-300" size={32}/><p className="mt-3 font-bold">No hay pedidos pendientes de cocina</p><p className="text-sm">Los nuevos pedidos de las mesas aparecerán aquí automáticamente.</p></div>}
         {pedidosListosParciales.length > 0 && <section className="space-y-3"><h2 className="text-sm font-black uppercase tracking-wide text-slate-600">Comandas listas · esperando a que termine la mesa ({pedidosListosParciales.length})</h2><div className="grid gap-4 lg:grid-cols-2">{pedidosListosParciales.map((pedido) => <PedidoCard key={pedido.id} pedido={pedido} onAvanzar={avanzarPedido} onCancelar={abrirCancelacion} onEditar={abrirCorreccion} guardando={guardandoId === pedido.id} objetivoMinutos={ajustes.restaurant_preparation_minutes}/>)}</div></section>}
         {cuentasListasCobro.length > 0 && <section className="space-y-3"><h2 className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-emerald-800"><CircleDollarSign size={17}/>Cuentas listas para cobrar ({cuentasListasCobro.length})</h2><div className="grid gap-4 lg:grid-cols-2">{cuentasListasCobro.map((cuenta) => <CuentaMesaCard key={cuenta.mesa_id} cuenta={cuenta} onCobrar={cobrarCuenta} onCancelar={abrirCancelacion} onEditar={abrirCorreccion} guardando={cancelando}/>)}</div></section>}
       </>
     ) : (
       <>
-        <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-lg font-black">Cocina Pro</h2><p className="text-sm text-slate-500">Cola ordenada por antigüedad. Los pedidos QR se actualizan en tiempo real.</p></div><div className="flex flex-wrap items-end gap-2">{estacionesCocina.length > 0 && <label className="text-xs font-bold text-slate-600">Estación<select value={estacionSeleccionada} onChange={(event)=>setEstacionSeleccionada(event.target.value)} className="mt-1 block max-w-56 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold"><option value="todas">Todas las estaciones</option>{estacionesCocina.map((estacion)=><option key={estacion.id} value={estacion.id}>{estacion.nombre}</option>)}</select></label>}<span className="rounded-full bg-orange-50 px-3 py-1.5 text-xs font-bold text-orange-800">Objetivo {ajustes.restaurant_preparation_minutes || 20} min</span><label className="text-xs font-bold text-slate-600">Impresora de cocina<select value={impresoraCocinaId} disabled={!configImpresionLista || !impresorasCocina.length} onChange={(event)=>seleccionarImpresoraCocina(event.target.value)} className="mt-1 block max-w-56 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold disabled:bg-slate-100"><option value="">Seleccionar impresora</option>{impresorasCocina.map((impresora)=><option key={impresora.id || `${impresora.name}-${impresora.ip}`} value={impresora.id || `${impresora.name || ''}-${impresora.ip}`}>{impresora.name || impresora.ip} · {impresora.ip}</option>)}</select></label><button type="button" onClick={cambiarImpresionAutomatica} disabled={!configImpresionLista || (!impresoraCocina && !impresionAutomatica)} aria-pressed={impresionAutomatica} className={`rounded-lg px-3 py-2.5 text-xs font-black disabled:cursor-not-allowed disabled:opacity-50 ${impresionAutomatica ? 'bg-emerald-700 text-white' : 'border border-slate-300 bg-white text-slate-700'}`}>{impresionAutomatica ? 'Automática activa' : 'Activar impresión automática'}</button></div></div>
-        {estacionSeleccionada !== 'todas' && <p className="rounded-lg border border-blue-100 bg-blue-50 p-3 text-xs text-blue-900">Se muestran pedidos cuyas líneas corresponden todas a esta estación. Las comandas con productos de varias estaciones se gestionan en “Todas las estaciones” para mantener un solo estado por pedido.</p>}
-        <p role="status" className={`rounded-lg border p-3 text-xs ${impresionAutomatica && impresoraCocina ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}>{!configImpresionLista ? 'Cargando impresoras…' : !impresorasCocina.length ? 'No hay impresoras de red configuradas. Agregá una en Configuración → Impresoras de tickets; la impresión automática de cocina requiere conexión de red.' : !impresoraCocina ? 'Elegí la impresora de cocina de este equipo. La selección no cambia la impresora de caja.' : impresionAutomatica ? `Impresión automática activa en este equipo → ${impresoraCocina.name || impresoraCocina.ip}. Mantené PyPOS y el puente de impresión abiertos.` : `Impresora seleccionada: ${impresoraCocina.name || impresoraCocina.ip}. Activá la impresión automática en este equipo.`}{estadoImpresion && <span className="ml-1 font-bold">{estadoImpresion}</span>}</p>
-        {cargando ? <p className="rounded-xl bg-white p-10 text-center text-slate-500">Cargando cocina…</p> : <div className="space-y-4">
-          {resumenProductos.length > 0 && <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><h3 className="mb-3 text-sm font-black uppercase tracking-wide text-slate-600">Carga activa por producto</h3><div className="flex gap-2 overflow-x-auto pb-1">{resumenProductos.map((item) => <div key={item.nombre} className="min-w-36 rounded-lg bg-slate-50 px-3 py-2"><p className="truncate text-xs text-slate-500">{item.nombre}</p><p className="mt-1 text-lg font-black text-slate-900">{item.cantidad} <span className="text-xs font-semibold">unid.</span></p><p className="text-[10px] text-slate-400">{item.comandas} líneas activas</p></div>)}</div></section>}
-          <div className="grid gap-4 xl:grid-cols-3"><section className="rounded-xl border border-amber-200 bg-amber-50/60 p-3"><h3 className="mb-3 flex items-center gap-2 font-black text-amber-900"><ClipboardList size={17}/>Entrantes ({pendientesDeEstacion.length})</h3><div className="space-y-3">{pendientesDeEstacion.map((pedido) => <PedidoCard key={pedido.id} pedido={pedido} onAvanzar={avanzarPedido} onCancelar={abrirCancelacion} onEditar={abrirCorreccion} guardando={guardandoId === pedido.id} objetivoMinutos={ajustes.restaurant_preparation_minutes}/>)}</div>{!pendientesDeEstacion.length && <p className="p-6 text-center text-sm text-amber-800">Sin pedidos nuevos</p>}</section><section className="rounded-xl border border-blue-200 bg-blue-50/60 p-3"><h3 className="mb-3 flex items-center gap-2 font-black text-blue-900"><ChefHat size={17}/>En preparación ({preparandoDeEstacion.length})</h3><div className="space-y-3">{preparandoDeEstacion.map((pedido) => <PedidoCard key={pedido.id} pedido={pedido} onAvanzar={avanzarPedido} onCancelar={abrirCancelacion} onEditar={abrirCorreccion} guardando={guardandoId === pedido.id} objetivoMinutos={ajustes.restaurant_preparation_minutes}/>)}</div>{!preparandoDeEstacion.length && <p className="p-6 text-center text-sm text-blue-800">Nada en preparación</p>}</section><section className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3"><h3 className="mb-3 flex items-center gap-2 font-black text-emerald-900"><CheckCircle2 size={17}/>Listos ({listosDeEstacion.length})</h3><div className="space-y-3">{listosDeEstacion.map((pedido) => <PedidoCard key={pedido.id} pedido={pedido} onAvanzar={avanzarPedido} onCancelar={abrirCancelacion} onEditar={abrirCorreccion} guardando={guardandoId === pedido.id} objetivoMinutos={ajustes.restaurant_preparation_minutes}/>)}</div>{!listosDeEstacion.length && <p className="p-6 text-center text-sm text-emerald-800">Sin comandas listas</p>}</section></div>
-        </div>}
+        <CocinaProBoard
+          containerRef={cocinaProRef}
+          estaciones={estacionesCocina}
+          seleccionada={estacionSeleccionada}
+          setSeleccionada={setEstacionSeleccionada}
+          usuarioAuthId={usuarioAuthId}
+          tareas={tareasCocina}
+          pedidos={pedidosParaCocina}
+          pendientes={pendientesDeEstacion}
+          preparando={preparandoDeEstacion}
+          listos={listosDeEstacion}
+          cargando={cargando}
+          objetivoMinutos={Number(ajustes.restaurant_preparation_minutes || 20)}
+          impresoras={impresorasCocina}
+          impresora={impresoraCocina}
+          configImpresionLista={configImpresionLista}
+          impresionAutomatica={impresionAutomatica}
+          estadoImpresion={estadoImpresion}
+          onSeleccionarImpresora={seleccionarImpresoraCocina}
+          onCambiarImpresion={cambiarImpresionAutomatica}
+          onAlternarPantalla={alternarPantallaCompletaCocina}
+          pantallaCompleta={pantallaCompletaCocina}
+          reloj={relojCocina}
+          actualizado={actualizadoCocina}
+          tamanoTexto={tamanoTextoCocina}
+          setTamanoTexto={setTamanoTextoCocina}
+          guardandoId={guardandoId}
+          onAvanzar={(pedido, estado) => pedido.estacion_id ? avanzarEstacion(pedido, estado) : avanzarPedido(pedido, estado)}
+          onEditar={abrirCorreccion}
+          onCancelar={abrirCancelacion}
+          onImprimir={imprimirComandaCocina}
+          empresaNombre={empresa?.nombre || empresa?.nombre_empresa || ''}
+        />
       </>
     )}
+    {precuentaMesaId && <RestaurantePrecuenta cuenta={cuentasPorMesa.get(precuentaMesaId)} onClose={() => setPrecuentaMesaId(null)}/>}
     {mesaDetalle && (() => { const cuenta = cuentasPorMesa.get(mesaDetalle.id); const lista = cuenta?.pedidos.length > 0 && cuenta.pedidos.every((pedido) => pedido.estado === 'completado'); const total = cuenta?.pedidos.reduce((sum, pedido) => sum + Number(pedido.total || 0), 0) || 0; return <div className="fixed inset-0 z-[105] grid place-items-center bg-slate-950/60 p-4" role="presentation" onMouseDown={(event)=>{if(event.target===event.currentTarget)setMesaDetalle(null);}}><section role="dialog" aria-modal="true" aria-labelledby="detalle-mesa-titulo" className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-orange-600">Control de mesa</p><h2 id="detalle-mesa-titulo" className="mt-1 text-2xl font-black text-slate-900">{mesaDetalle.nombre}</h2><p className="mt-1 text-sm text-slate-500">{!mesaDetalle.activo?'Mesa desactivada':!cuenta?'Disponible':lista?'Cuenta lista para cobrar':'Pedido en cocina'}</p></div><button type="button" aria-label="Cerrar detalle de mesa" onClick={()=>setMesaDetalle(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X size={20}/></button></div>
       {cuenta ? <><div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-4"><div><p className="text-xs font-bold uppercase text-slate-500">Cuenta abierta</p><p className="mt-1 text-2xl font-black text-slate-900">{importe(total)}</p></div><div className="text-right text-sm text-slate-600"><p>{cuenta.pedidos.length} comandas</p><p>{cuenta.pedidos.filter((pedido)=>pedido.estado==='completado').length} listas · {cuenta.pedidos.filter((pedido)=>pedido.estado!=='completado').length} en cocina</p></div></div><div className="mt-4 space-y-3">{cuenta.pedidos.map((pedido)=> <article key={pedido.id} className="rounded-xl border border-slate-200 p-4"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs font-bold text-slate-500">{pedido.numero_pedido} · {FECHA(pedido.creado_en)}</p><p className="mt-1 font-black text-slate-900">{pedido.estado==='completado'?'Lista para cobrar':pedido.estado==='en_preparacion'?'En preparación':'Nueva'}</p></div><span className="font-black">{importe(pedido.total)}</span></div><div className="mt-2 flex flex-wrap gap-2 text-xs text-slate-600">{(pedido.items||[]).map((item,index)=><span key={`${pedido.id}-mesa-item-${index}`} className="rounded-full bg-slate-100 px-2.5 py-1">{item.cantidad}× {item.nombre}</span>)}</div>{pedido.nota&&<p className="mt-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">Nota: {pedido.nota}</p>}<div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={()=>{setMesaDetalle(null);abrirCorreccion(pedido);}} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 px-3 py-2 text-xs font-bold text-blue-700"><Pencil size={13}/>Corregir</button></div></article>)}</div></> : <div className="mt-5 rounded-xl border border-dashed border-emerald-200 bg-emerald-50 p-6 text-center"><CheckCircle2 className="mx-auto text-emerald-600"/><p className="mt-2 font-bold text-emerald-900">No hay pedidos abiertos</p><p className="mt-1 text-sm text-emerald-800">Esta mesa está disponible para recibir un nuevo pedido QR.</p></div>}
       {cuenta && mesaDetalle.activo && <form onSubmit={(event)=>{event.preventDefault();moverCombinarCuenta();}} className="mt-4 space-y-3 rounded-xl border border-orange-200 bg-orange-50/60 p-4"><div><h3 className="flex items-center gap-2 font-black text-orange-950"><ArrowRightLeft size={16}/>Mover y combinar cuenta</h3><p className="mt-1 text-xs text-orange-900">Traslada todas las comandas abiertas a otra mesa del mismo catálogo. Si ya tiene pedidos, se unirán en su cuenta.</p></div><label className="block text-sm font-bold text-slate-700">Mesa destino<select required value={mesaDestinoId} onChange={(event)=>setMesaDestinoId(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5"><option value="">Seleccionar mesa disponible</option>{mesas.filter((mesa)=>mesa.activo&&mesa.id!==mesaDetalle.id&&mesa.catalogo_id===mesaDetalle.catalogo_id).map((mesa)=><option key={mesa.id} value={mesa.id}>{mesa.nombre}{cuentasPorMesa.has(mesa.id)?' · combinar con cuenta abierta':''}</option>)}</select></label><label className="block text-sm font-bold text-slate-700">Motivo<textarea required minLength={3} maxLength={500} value={motivoMovimiento} onChange={(event)=>setMotivoMovimiento(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 font-normal" placeholder="Ej.: el grupo se cambió a una mesa más grande"/></label><button type="submit" disabled={moviendoMesa||!mesaDestinoId||motivoMovimiento.trim().length<3} className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{moviendoMesa?<LoaderCircle size={16} className="animate-spin"/>:<ArrowRightLeft size={16}/>}Mover y combinar</button></form>}

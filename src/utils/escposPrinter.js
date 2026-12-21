@@ -136,6 +136,7 @@ export function buildEscPosKitchenTicket(pedido, empresa = {}, characters = 42) 
   rule();
   text(`PEDIDO: ${pedido.numero_pedido || String(pedido.id || '').slice(0, 8)}`);
   text(`TIPO: ${origen}`);
+  if (pedido.estacion_nombre) for (const line of wrap(`ESTACION: ${pedido.estacion_nombre}`, width)) text(line);
   text(`HORA: ${fecha.toLocaleDateString('es-PY')} ${fecha.toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit' })}`);
   if (pedido.delivery_tipo === 'delivery') {
     if (pedido.cliente_nombre) for (const line of wrap(`CLIENTE: ${pedido.cliente_nombre}`, width)) text(line);

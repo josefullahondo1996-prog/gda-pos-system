@@ -1,0 +1,35 @@
+-- Ejecutar en la base desechable del flujo, después de la migración de grupos.
+BEGIN;
+INSERT INTO empresas(id,configuracion) VALUES
+ ('00000000-0000-0000-0000-000000000101','{"ajustes":{"enable_table_qr_orders":true}}'),
+ ('00000000-0000-0000-0000-000000000102','{"ajustes":{"enable_table_qr_orders":true}}');
+INSERT INTO catalogos_qr(id,public_token,empresa_id,estado) VALUES
+ ('00000000-0000-0000-0000-000000000103','00000000-0000-0000-0000-000000000104','00000000-0000-0000-0000-000000000101','Activo');
+INSERT INTO restaurante_grupos_mesas(id,empresa_id,nombre,orden) VALUES
+ ('00000000-0000-0000-0000-000000000105','00000000-0000-0000-0000-000000000101','Terraza',1),
+ ('00000000-0000-0000-0000-000000000106','00000000-0000-0000-0000-000000000102','Salón ajeno',2);
+INSERT INTO catalogos_qr_mesas(id,empresa_id,catalogo_id,nombre,grupo_id) VALUES
+ ('00000000-0000-0000-0000-000000000107','00000000-0000-0000-0000-000000000101','00000000-0000-0000-0000-000000000103','Mesa 1','00000000-0000-0000-0000-000000000105');
+DO $$
+BEGIN
+  BEGIN
+    UPDATE catalogos_qr_mesas SET grupo_id='00000000-0000-0000-0000-000000000106'
+      WHERE id='00000000-0000-0000-0000-000000000107';
+    RAISE EXCEPTION 'Se aceptó un grupo ajeno';
+  EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'MESA_GRUPO_EMPRESA_INVALIDA' THEN RAISE; END IF; END;
+END $$;
+INSERT INTO pedidos(id,empresa_id,mesa_id,origen,estado,items) VALUES
+ ('00000000-0000-0000-0000-000000000108','00000000-0000-0000-0000-000000000101',
+  '00000000-0000-0000-0000-000000000107','catalogo_qr_mesa','pendiente','[]');
+DO $$
+BEGIN
+  BEGIN
+    UPDATE catalogos_qr_mesas SET activo=false WHERE id='00000000-0000-0000-0000-000000000107';
+    RAISE EXCEPTION 'Se desactivó una mesa ocupada';
+  EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'MESA_TIENE_CUENTA_ABIERTA' THEN RAISE; END IF; END;
+  DELETE FROM restaurante_grupos_mesas WHERE id='00000000-0000-0000-0000-000000000105';
+  IF (SELECT grupo_id FROM catalogos_qr_mesas WHERE id='00000000-0000-0000-0000-000000000107') IS NOT NULL THEN
+    RAISE EXCEPTION 'La mesa conserva un grupo eliminado';
+  END IF;
+END $$;
+ROLLBACK;

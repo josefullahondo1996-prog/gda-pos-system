@@ -80,6 +80,7 @@ const FlujoFondos = lazy(() => import('./FlujoFondos'));
 const Envios = lazy(() => import('./Envios'));
 const RemisionesElectronicas = lazy(() => import('./RemisionesElectronicas'));
 const CatalogoQR = lazy(() => import('./CatalogoQR'));
+const RestauranteMesas = lazy(() => import('./RestauranteMesas'));
 const ImprimirEtiquetasProductos = lazy(() => import('./ModulosProductos').then((m) => ({ default: m.ImprimirEtiquetasProductos })));
 const ImportarStockInicial = lazy(() => import('./ModulosProductos').then((m) => ({ default: m.ImportarStockInicial })));
 const GruposPreciosVenta = lazy(() => import('./GruposPreciosVenta'));
@@ -932,8 +933,8 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
       case 'restaurante': {
         const partesRestaurante = location.pathname.split('/').filter(Boolean);
         const sectionRestaurante = partesRestaurante[1] === 'pedidos-web' ? 'pos' : partesRestaurante[1] || 'mapa';
-        if (sectionRestaurante === 'mesas') return <CatalogoQR key={`${refreshKey}-mesas`} initialSection="mesas" />;
-        if (sectionRestaurante === 'catalogos') return <CatalogoQR key={`${refreshKey}-catalogos`} initialSection="catalogos" />;
+        if (sectionRestaurante === 'mesas') return <RestauranteMesas key={`${refreshKey}-mesas`} />;
+        if (sectionRestaurante === 'catalogos') return <CatalogoQR key={`${refreshKey}-catalogos`} initialSection="catalogos" modoRestaurante />;
         return <Restaurante key={location.pathname} section={sectionRestaurante} deliveryView={partesRestaurante[2] === 'configuracion' ? 'configuracion' : 'completo'} />;
       }
 
@@ -1479,17 +1480,18 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
                   <div className="flex items-center gap-3"><UtensilsCrossed size={18} strokeWidth={2} /> {!sidebarColapsado && 'Restaurante'}</div>
                   {!sidebarColapsado && indicadorDesplegable('restaurante')}
                 </button>
-                {!sidebarColapsado && <div aria-hidden={menuExpandido !== 'restaurante'} inert={menuExpandido !== 'restaurante' ? '' : undefined} style={estiloSubmenu('restaurante')} className="sidebar-submenu mx-1.5 flex flex-col rounded-b bg-[#1e1f35] py-1.5">
+                {!sidebarColapsado && <div aria-hidden={menuExpandido !== 'restaurante'} inert={menuExpandido !== 'restaurante' ? '' : undefined} style={estiloSubmenu('restaurante')} className="restaurant-sidebar-menu sidebar-submenu mx-1.5 flex flex-col rounded-b py-1.5">
                   <PermittedLink to="/restaurante/pos" onClick={() => irA('restaurante', '/restaurante/pos')} className={estiloSubItem('restaurante', '/restaurante/pos')}>POS Restaurante · Comanda</PermittedLink>
                   <PermittedLink to="/restaurante/mapa" onClick={() => irA('restaurante', '/restaurante/mapa')} className={estiloSubItem('restaurante', '/restaurante/mapa')}>Mapa de mesas</PermittedLink>
                   <PermittedLink to="/restaurante/pedidos" onClick={() => irA('restaurante', '/restaurante/pedidos')} className={estiloSubItem('restaurante', '/restaurante/pedidos')}>Pedidos en cocina</PermittedLink>
-                  <PermittedLink to="/restaurante/delivery" onClick={() => irA('restaurante', '/restaurante/delivery')} className={estiloSubItem('restaurante', '/restaurante/delivery')}>Delivery · Repartidores</PermittedLink>
                   <PermittedLink to="/restaurante/cocina-pro" onClick={() => irA('restaurante', '/restaurante/cocina-pro')} className={estiloSubItem('restaurante', '/restaurante/cocina-pro')}>Cocina (Pro)</PermittedLink>
-                  <span className="px-3 pb-1 pt-3 text-[10px] font-black uppercase tracking-[.16em] text-slate-400">Configuraciones</span>
+                  <details className="restaurant-sidebar-config" defaultOpen={["/restaurante/estaciones","/restaurante/mesas","/restaurante/delivery/configuracion","/restaurante/catalogos"].includes(location.pathname) || undefined}><summary>Configuraciones</summary>
                   <PermittedLink to="/restaurante/estaciones" onClick={() => irA('restaurante', '/restaurante/estaciones')} className={estiloSubItem('restaurante', '/restaurante/estaciones')}>Estaciones de Cocina</PermittedLink>
                   <PermittedLink to="/restaurante/mesas" onClick={() => irA('restaurante', '/restaurante/mesas')} className={estiloSubItem('restaurante', '/restaurante/mesas')}>Mesas</PermittedLink>
                   <PermittedLink to="/restaurante/delivery/configuracion" onClick={() => irA('restaurante', '/restaurante/delivery/configuracion')} className={estiloSubItem('restaurante', '/restaurante/delivery/configuracion')}>Delivery — Zonas y Repartidores</PermittedLink>
                   <PermittedLink to="/restaurante/catalogos" onClick={() => irA('restaurante', '/restaurante/catalogos')} className={estiloSubItem('restaurante', '/restaurante/catalogos')}>Carta Online (Catálogos)</PermittedLink>
+                  <PermittedLink to="/restaurante/delivery" onClick={() => irA('restaurante', '/restaurante/delivery')} className={estiloSubItem('restaurante', '/restaurante/delivery')}>Pedidos de delivery</PermittedLink>
+                  </details>
                   <PermittedLink to="/restaurante/historial" onClick={() => irA('restaurante', '/restaurante/historial')} className={estiloSubItem('restaurante', '/restaurante/historial')}>Historial</PermittedLink>
                 </div>}
               </>

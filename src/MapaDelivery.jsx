@@ -7,6 +7,7 @@ export function zonaEnCoordenadas(punto, zonas = []) {
   if (!punto) return null;
   const [lat, lng] = punto;
   const radiales = zonas.flatMap((zona) => {
+    if (zona.centro_latitud == null || zona.centro_longitud == null) return [];
     const centroLat = Number(zona.centro_latitud);
     const centroLng = Number(zona.centro_longitud);
     const radio = Number(zona.radio_km);
@@ -15,11 +16,11 @@ export function zonaEnCoordenadas(punto, zonas = []) {
     const dLat = (lat - centroLat) * r;
     const dLng = (lng - centroLng) * r;
     const a = Math.sin(dLat / 2) ** 2 + Math.cos(centroLat * r) * Math.cos(lat * r) * Math.sin(dLng / 2) ** 2;
-    const distanciaKm = 6371.0088 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    const distanciaKm = 6371.0088 * 2 * Math.atan2(Math.sqrt(Math.max(0, Math.min(1, a))), Math.sqrt(Math.max(0, 1 - a)));
     return distanciaKm <= radio ? [{ ...zona, distancia_km: distanciaKm }] : [];
-  }).sort((a, b) => Number(a.radio_km) - Number(b.radio_km));
+  }).sort((a, b) => Number(a.radio_km) - Number(b.radio_km) || Number(!!b.ubicacion_id) - Number(!!a.ubicacion_id) || String(a.id).localeCompare(String(b.id)));
   if (radiales.length) return radiales[0];
-  return zonas.find((zona) => {
+  return zonas.filter((zona) => {
     const poligono = zona.poligono || []; if (poligono.length < 3) return false;
     let dentro = false;
     for (let i = 0, j = poligono.length - 1; i < poligono.length; j = i++) {
@@ -27,7 +28,7 @@ export function zonaEnCoordenadas(punto, zonas = []) {
       if ((yi > lat) !== (yj > lat) && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) dentro = !dentro;
     }
     return dentro;
-  }) || null;
+  }).sort((a, b) => Number(a.costo || 0) - Number(b.costo || 0) || Number(!!b.ubicacion_id) - Number(!!a.ubicacion_id) || String(a.id).localeCompare(String(b.id)))[0] || null;
 }
 function proyectar([lat, lng], z) {
   const escala = TAM * 2 ** z; const x = (lng + 180) / 360 * escala;
