@@ -15,6 +15,7 @@ import { useEmpresaInfo } from './utils/useEmpresa';
 import { useConfiguracionEmpresa } from './utils/useConfiguracionEmpresa';
 import { useUbicacionUsuario } from './utils/useUbicacion';
 import { cargarMapaStockPorUbicacion } from './utils/stockUbicacion';
+import { administraStockProducto, stockExcedido } from './utils/stockProducto';
 import { useNotificacion } from './NotificacionContext';
 import { cantidadInicial, pasoCantidad, cantidadValida, cantidadVisible, cantidadInterna, pasoVisible, etiquetaCantidad, formatearStock } from './utils/cantidadProducto';
 import { useLanguage } from './LanguageContext';
@@ -729,7 +730,7 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
     const cantidadActual = itemExistente ? Number(itemExistente.cantidad) : 0;
     const stockDisponible = stockEnSucursal(producto);
 
-    if (stockDisponible !== null && stockDisponible !== undefined && cantidadActual + incremento > Number(stockDisponible)) {
+    if (stockExcedido(producto, cantidadActual + incremento, stockDisponible)) {
       alert(`No hay suficiente stock de "${producto.nombre}". Disponible: ${stockDisponible}`);
       return;
     }
@@ -790,8 +791,9 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
     if (!cantidadValida(nuevaCantidad)) return;
     const itemObjetivo = carrito.find((item) => (item.pos_line_key || item.id) === id);
     const productoOriginal = productos.find((p) => p.id === itemObjetivo?.id);
-    const stockDisponible = productoOriginal?.pizza ? undefined : productoOriginal ? stockEnSucursal(productoOriginal) : undefined;
-    if (stockDisponible !== null && stockDisponible !== undefined && nuevaCantidad > stockDisponible) {
+    const productoParaValidar = productoOriginal || itemObjetivo;
+    const stockDisponible = productoParaValidar?.pizza ? undefined : productoParaValidar ? stockEnSucursal(productoParaValidar) : undefined;
+    if (stockExcedido(productoParaValidar, nuevaCantidad, stockDisponible)) {
       alert(`Solo quedan ${stockDisponible} unidades de este producto en stock.`);
       if (stockDisponible <= 0) return;
       nuevaCantidad = stockDisponible;
@@ -831,7 +833,7 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
     const disponible = stockEnSucursal(productoPesado);
     const existente = carrito.find((item) => item.id === productoPesado.id);
     const cantidadFinal = cantidad + (existente ? Number(existente.cantidad) : 0);
-    if (disponible !== null && disponible !== undefined && cantidadFinal > Number(disponible)) { setErrorBalanza(`Stock insuficiente. Disponible: ${disponible} ${productoPesado.unidad}.`); return; }
+    if (stockExcedido(productoPesado, cantidadFinal, disponible)) { setErrorBalanza(`Stock insuficiente. Disponible: ${disponible} ${productoPesado.unidad}.`); return; }
     const precioBase = Number(productoPesado.precio_venta ?? productoPesado.precio) || 0;
     const precioGrupo = precioDelGrupo(productoPesado);
     const precioAplicado = precioGrupo ?? precioBase;
@@ -1022,7 +1024,7 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
       // registrar_venta valida y consume los ingredientes de la receta.
       if (productoActual?.pizza?.id || item.configuracion_pizza?.presentacion_id) return false;
       const stockDisponible = productoActual ? stockEnSucursal(productoActual) : undefined;
-      return stockDisponible !== null && stockDisponible !== undefined && item.cantidad > stockDisponible;
+      return stockExcedido(productoActual || item, item.cantidad, stockDisponible);
     });
     if (sinStockSuficiente.length > 0) {
       alert(
@@ -1177,7 +1179,7 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
         let updated = prev.map((p) => {
           const vendido = carrito.find((item) => item.id === p.id);
           if (p.pizza?.id || vendido?.configuracion_pizza?.presentacion_id) return p;
-          if (!vendido || p.stock_actual === null || p.stock_actual === undefined) return p;
+          if (!vendido || !administraStockProducto(p) || p.stock_actual === null || p.stock_actual === undefined) return p;
           return { ...p, stock_actual: Math.max(0, p.stock_actual - vendido.cantidad) };
         });
 
@@ -1188,7 +1190,7 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
             const subProductoId = comp.id || comp.producto_id;
             const cantidadTotalADescontar = (Number(comp.cantidad) || 1) * cantidadCombosVendidos;
             updated = updated.map((p) => {
-              if (p.id !== subProductoId || p.stock_actual === null || p.stock_actual === undefined) return p;
+              if (p.id !== subProductoId || !administraStockProducto(p) || p.stock_actual === null || p.stock_actual === undefined) return p;
               return { ...p, stock_actual: Math.max(0, p.stock_actual - cantidadTotalADescontar) };
             });
           }
@@ -1588,7 +1590,7 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
                                 </div>
                                 <div className="mt-0.5 text-[10px] font-semibold text-orange-600">
                                   {marcaProducto && <><span>{marcaProducto.toLocaleUpperCase('es')}</span><span className="mx-1">&middot;</span></>}
-                                  <span>Stock: {formatearStock(stockEnSucursal(item), item.unidad)}</span>
+                                  <span>{administraStockProducto(item) ? `Stock: ${formatearStock(stockEnSucursal(item), item.unidad)}` : 'Sin control de stock'}</span>
                                 </div>
                                 {esCombo && <button onClick={() => toggleComboExpandido(item.id)} className="mt-1 rounded-full bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold text-orange-600 hover:bg-orange-200">COMBO &middot; {expandido ? 'ocultar' : 'ver contenido'}</button>}
                               </div>
@@ -1733,7 +1735,7 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
                       <p className="line-clamp-2 min-h-10 text-[13px] font-bold leading-5 text-slate-800 group-hover:text-orange-700">{prod.nombre}</p>
                       <p className="mt-1 truncate text-[10px] font-medium text-slate-400">{prod.codigo || 'Sin código'}</p>
                       <div className="mt-auto flex items-end justify-between gap-2 pt-3">
-                        <span className="max-w-[55%] truncate rounded-full bg-slate-100 px-2 py-1 text-[9px] font-semibold text-slate-600">{prod.pizza?.id ? 'Stock según receta' : `Stock ${formatearStock(stockEnSucursal(prod), prod.unidad)}`}</span>
+                        <span className="max-w-[55%] truncate rounded-full bg-slate-100 px-2 py-1 text-[9px] font-semibold text-slate-600">{prod.pizza?.id ? 'Stock según receta' : administraStockProducto(prod) ? `Stock ${formatearStock(stockEnSucursal(prod), prod.unidad)}` : 'Sin control de stock'}</span>
                         {ajustesEmpresa.show_pricing_on_product_suggestion !== false && <span className="whitespace-nowrap text-sm font-black text-orange-600">{formatMoneda(convertirDesdeGs(precioParaCliente(prod)), monedaVenta)}</span>}
                       </div>
                     </div>

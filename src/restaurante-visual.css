@@ -147,6 +147,47 @@
 .restaurant-delivery-workspace .restaurant-delivery-header > div h2 { font-size:16px; }
 .restaurant-delivery-workspace .restaurant-delivery-header > div p { font-size:12px; }
 
+/* Estaciones de cocina: formulario reducido al flujo de alta de Micdepos. */
+.restaurant-station-header-actions { display:flex; align-items:center; gap:8px; }
+.restaurant-copy-action,.restaurant-station-row-controls button,.restaurant-delete-row { display:inline-flex; align-items:center; justify-content:center; gap:5px; border:1px solid #d5dbe3; border-radius:5px; padding:7px 10px; background:#f8fafc; color:#334155; font-size:12px; font-weight:650; white-space:nowrap; }
+.restaurant-copy-action:disabled,.restaurant-station-row-controls button:disabled { cursor:not-allowed; opacity:.5; }
+.restaurant-station-row-controls { display:flex; flex-wrap:wrap; gap:5px; }
+.restaurant-print-status { display:inline-block; border-radius:12px; padding:3px 8px; background:#dcfce7; color:#15803d; font-size:11px; font-weight:700; }
+.restaurant-print-status.is-paused { background:#fef3c7; color:#a16207; }
+.restaurant-delete-row { color:#b91c1c; }
+.restaurant-station-modal { display:flex; width:min(600px,100%); max-height:calc(100vh - 32px); flex-direction:column; overflow:hidden; }
+.restaurant-station-modal > header { flex:none; min-height:62px; padding:16px 24px; background:#4033bc; }
+.restaurant-station-modal > header strong { font-size:18px; }
+.restaurant-station-modal > form { display:flex; min-height:0; flex:1; flex-direction:column; overflow:hidden; padding:0; }
+.restaurant-station-modal > form > article { overflow-y:auto; padding:22px 24px; gap:15px; }
+.restaurant-station-modal label,.restaurant-copy-modal label { display:flex; flex-direction:column; gap:7px; color:#172033; font-size:14px; font-weight:650; }
+.restaurant-station-modal input:not([type="checkbox"]),.restaurant-station-modal select,.restaurant-station-modal textarea,.restaurant-copy-modal select { width:100%; min-height:44px; border:1px solid #d7e0ec; border-radius:0; padding:10px 14px; background:#fff; color:#172033; font-size:14px; font-weight:400; }
+.restaurant-station-modal input::placeholder { color:#98a3b2; }
+.restaurant-station-modal small { color:#7b8794; font-size:12px; font-weight:400; line-height:1.4; }
+.restaurant-station-modal .restaurant-station-users { min-width:0; margin:0; padding:0; border:0; }
+.restaurant-station-modal .restaurant-station-users legend { margin-bottom:7px; color:#172033; font-size:14px; font-weight:650; }
+.restaurant-station-modal .restaurant-station-users details { position:relative; }
+.restaurant-station-modal .restaurant-station-users summary { min-height:44px; display:flex; align-items:center; justify-content:space-between; border:1px solid #d7e0ec; padding:10px 14px; color:#8a99ad; cursor:pointer; font-size:14px; font-weight:400; list-style:none; }
+.restaurant-station-modal .restaurant-station-users summary::-webkit-details-marker { display:none; }
+.restaurant-station-modal .restaurant-station-users summary::after { content:'▾'; color:#7b8794; }
+.restaurant-station-user-options { display:flex; max-height:180px; flex-direction:column; gap:0; overflow-y:auto; border:1px solid #d7e0ec; border-top:0; background:#fff; }
+.restaurant-station-user-options label { display:flex; flex-direction:row; align-items:center; gap:9px; padding:8px 12px; font-size:13px; font-weight:500; }
+.restaurant-station-user-options label:hover { background:#f8fafc; }
+.restaurant-station-user-options input { accent-color:#4033bc; }
+.restaurant-station-user-options span { padding:10px 12px; color:#64748b; font-size:13px; }
+.restaurant-station-modal textarea { min-height:70px; resize:vertical; }
+.restaurant-station-modal > form > footer,.restaurant-copy-modal footer { flex:none; border-top:1px solid #e2e8f0; padding:14px 24px; background:#f8fafc; }
+.restaurant-station-modal > form > footer button:not(.restaurant-add),.restaurant-copy-modal footer button:not(.restaurant-add) { min-width:78px; }
+.restaurant-copy-modal { width:min(520px,100%); }
+.restaurant-copy-form { display:flex; flex-direction:column; gap:16px; padding:20px 24px 0; }
+.restaurant-copy-form footer { margin:4px -24px 0; }
+@media (max-width:600px) {
+ .restaurant-station-header-actions { flex-wrap:wrap; justify-content:flex-end; }
+ .restaurant-station-modal > header { padding:14px 17px; }
+ .restaurant-station-modal > form > article { padding:18px 17px; }
+ .restaurant-station-modal > form > footer,.restaurant-copy-modal footer { padding:12px 17px; }
+}
+
 /* Kitchen Pro: tablero visual de comandas basado en la referencia del usuario. */
 .restaurant-kitchen-screen { min-height:calc(100vh - 185px); background:#fff; color:#111827; }
 .restaurant-kitchen-screen:fullscreen { min-height:100vh; overflow:auto; padding:12px; background:#fff; }

@@ -147,6 +147,7 @@ export function buildEscPosKitchenTicket(pedido, empresa = {}, characters = 42) 
   for (const item of items) {
     const cantidad = Number(item.cantidad) || 1;
     for (const line of wrap(`${cantidad} x ${item.nombre || item.nombre_producto || 'Producto'}`, width)) text(line.toUpperCase());
+    if (item.etiqueta_cocina) for (const line of wrap(`  ${item.etiqueta_cocina}`, width)) text(line);
     const detalle = item.configuracion_pizza || item.detalle || item.variante;
     if (detalle) for (const line of wrap(`  ${typeof detalle === 'string' ? detalle : JSON.stringify(detalle)}`, width)) text(line);
   }

@@ -7,6 +7,7 @@ import { useConfiguracionEmpresa } from './utils/useConfiguracionEmpresa';
 import { useLanguage } from './LanguageContext';
 import { precioConIva, precioSinIva, precioVentaConIva as calcularPrecioVentaConIva, margenDesdeVentaConIva } from './utils/preciosIva';
 import PizzaEditor, { nuevaPizzaConfig } from './PizzaEditor';
+import { prepararDatosAdicionalesProducto, productoTieneConfiguracionCocina } from './utils/restauranteProducto';
 
 const GARANTIAS = ['Sin garantía', '30 días', '3 meses', '6 meses', '1 año'];
 const redondearMoneda = (valor, moneda) => moneda === 'PYG' ? Math.round(Number(valor) || 0) : Math.round((Number(valor) || 0) * 100) / 100;
@@ -29,6 +30,9 @@ const AgregarProducto = ({ onGuardado, onCancelar, productoEditar, ubicacionId }
     const { ajustes: ajustesEmpresa, cargando: cargandoAjustesEmpresa } = useConfiguracionEmpresa(empresaId);
     const esRestaurante = ajustesEmpresa.business_type === 'Restaurante';
     const esGastronomia = ajustesEmpresa.business_type === 'Pizzería' || esRestaurante;
+    const mostrarConfiguracionCocina = productoTieneConfiguracionCocina(ajustesEmpresa);
+    const estacionesRestaurante = Array.isArray(ajustesEmpresa.restaurante_estaciones) ? ajustesEmpresa.restaurante_estaciones : [];
+    const estacionesDisponiblesProducto = estacionesRestaurante.filter((estacion) => !estacion.ubicacion_id || !ubicacionId || String(estacion.ubicacion_id) === String(ubicacionId));
     const monedaPrecio = ['PYG', 'USD', 'EUR', 'BRL'].includes(ajustesEmpresa.currency) ? ajustesEmpresa.currency : 'PYG';
     const [tasaPygPorMoneda, setTasaPygPorMoneda] = useState(1);
     const [tasaPrecioLista, setTasaPrecioLista] = useState(false);
@@ -612,11 +616,14 @@ const AgregarProducto = ({ onGuardado, onCancelar, productoEditar, ubicacionId }
     };
 
     const guardarProducto = async (opcion) => {
-        const usaMetadataExtendida = imagenesProducto.length > 1 || Boolean(datosAdicionales.gastronomia_configurada || datosAdicionales.es_pizza || datosAdicionales.pizza_condimentos?.length || datosAdicionales.folleto_url || datosAdicionales.administra_serie || datosAdicionales.no_vender || datosAdicionales.servicio_ejecutar || Object.keys(datosAdicionales).some((key) => key.startsWith('campo_personalizado_') && String(datosAdicionales[key] || '').trim()));
+        const datosAdicionalesProducto = prepararDatosAdicionalesProducto(datosAdicionales, ajustesEmpresa);
+        const usaMetadataExtendida = mostrarConfiguracionCocina || imagenesProducto.length > 1 || Boolean(datosAdicionalesProducto.gastronomia_configurada || datosAdicionalesProducto.es_pizza || datosAdicionalesProducto.pizza_condimentos?.length || datosAdicionalesProducto.folleto_url || datosAdicionalesProducto.administra_serie || datosAdicionalesProducto.no_vender || datosAdicionalesProducto.servicio_ejecutar || Object.keys(datosAdicionalesProducto).some((key) => key.startsWith('campo_personalizado_') && String(datosAdicionalesProducto[key] || '').trim()));
         const guardarPizzaConfig = Boolean(datosAdicionales.es_pizza || productoEditar?.datos_adicionales?.es_pizza);
         if (guardarPizzaConfig && tipoProducto === 'Variable') return alert('Para una pizza, usa producto Individual: los tamaños y precios se configuran en sus presentaciones.');
         if (usaMetadataExtendida && metadataProductoDisponible === null) return alert('Espera a que se verifique la configuración de campos del producto.');
-        if (usaMetadataExtendida && !metadataProductoDisponible) return alert('Para guardar la información de pizza y otros campos adicionales, primero aplicá database/migration_productos_datos_adicionales.sql en Supabase. No se guardó el producto.');
+        if (usaMetadataExtendida && !metadataProductoDisponible) return alert(mostrarConfiguracionCocina
+            ? 'Para guardar la configuración de cocina, primero aplicá supabase/migrations/20261222001600_restaurante_productos_cocina.sql en Supabase. No se guardó el producto.'
+            : 'Para guardar la información de pizza y otros campos adicionales, primero aplicá database/migration_productos_datos_adicionales.sql en Supabase. No se guardó el producto.');
         if (!tasaPrecioLista || !Number.isFinite(tasaPygPorMoneda) || tasaPygPorMoneda <= 0) return alert('Espera a que se cargue una tasa válida para los precios.');
         if (monedaPrecio !== 'PYG' && !monedaPrecioPersistible) return alert('Para guardar productos con precios en otra moneda, primero aplica database/migration_ventas_multimoneda.sql en Supabase.');
         if (!nombre.trim()) return alert('El nombre del producto es obligatorio.');
@@ -674,7 +681,7 @@ const AgregarProducto = ({ onGuardado, onCancelar, productoEditar, ubicacionId }
                 imagen_url: imagenPreview || null,
                 peso: peso === '' ? null : Number(peso),
                 ...(metadataProductoDisponible ? { datos_adicionales: {
-                    ...datosAdicionales,
+                    ...datosAdicionalesProducto,
                     imagenes: imagenesProducto.slice(1),
                     ...(tipoCodigoBarra !== 'Code 128 (C128)' ? { tipo_codigo_barras: tipoCodigoBarra } : {}),
                 } } : {}),
@@ -743,7 +750,7 @@ const AgregarProducto = ({ onGuardado, onCancelar, productoEditar, ubicacionId }
                             expira_unidad: expiraUnidad,
                             imagen_url: imagenPreview || null,
                             peso: peso === '' ? null : Number(peso),
-                            ...(metadataProductoDisponible ? { datos_adicionales: { ...datosAdicionales, imagenes: imagenesProducto.slice(1), ...(tipoCodigoBarra !== 'Code 128 (C128)' ? { tipo_codigo_barras: tipoCodigoBarra } : {}) } } : {}),
+                            ...(metadataProductoDisponible ? { datos_adicionales: { ...datosAdicionalesProducto, imagenes: imagenesProducto.slice(1), ...(tipoCodigoBarra !== 'Code 128 (C128)' ? { tipo_codigo_barras: tipoCodigoBarra } : {}) } } : {}),
                             precio_compra: (Number(precioCompraConIva) || 0) * tasaPygPorMoneda,
                             precio_venta: Math.round(precioVariante * tasaPygPorMoneda),
                             moneda_precio: monedaPrecio,
@@ -955,10 +962,20 @@ const AgregarProducto = ({ onGuardado, onCancelar, productoEditar, ubicacionId }
                         </div>
                     </div>
 
+                    {mostrarConfiguracionCocina && <section className="overflow-hidden rounded-xl border border-orange-200 bg-orange-50/40 shadow-sm">
+                        <div className="border-b border-orange-100 px-5 py-4"><h3 className="font-bold text-slate-800">🍽️ Restaurante</h3><p className="mt-1 text-xs text-slate-600">Elegí si aparece en el menú del POS Restaurante y, por separado, si se envía a cocina y a qué estación.</p></div>
+                        <div className="grid gap-4 p-5 md:grid-cols-3">
+                            <label className="flex min-h-11 items-center gap-2 rounded-lg border border-orange-200 bg-white px-3 py-2 text-sm font-semibold"><input type="checkbox" checked={datosAdicionales.gastronomia_visible_pos !== false} onChange={(event) => setDatosAdicionales((actuales) => ({ ...actuales, gastronomia_configurada: true, gastronomia_visible_pos: event.target.checked }))} /> Mostrar en menú del restaurante</label>
+                            <label className="flex min-h-11 items-center gap-2 rounded-lg border border-orange-200 bg-white px-3 py-2 text-sm font-semibold"><input type="checkbox" checked={datosAdicionales.gastronomia_enviar_cocina ?? (ajustesEmpresa.pizza_send_to_kitchen !== false)} onChange={(event) => setDatosAdicionales((actuales) => ({ ...actuales, gastronomia_configurada: true, gastronomia_enviar_cocina: event.target.checked }))} /> Enviar a Cocina</label>
+                            <label className="text-xs font-bold text-slate-600">Estación de Cocina<select value={datosAdicionales.gastronomia_estacion_id || ''} onChange={(event) => setDatosAdicionales((actuales) => ({ ...actuales, gastronomia_configurada: true, gastronomia_estacion_id: event.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-800"><option value="">Asignar por categoría</option>{estacionesDisponiblesProducto.map((estacion) => <option key={estacion.id} value={estacion.id}>{estacion.nombre}{estacion.ubicacion_id ? ' · ubicación' : ''}</option>)}</select><span className="mt-1 block font-normal text-slate-500">Si no elegís una, se usa la estación configurada para la categoría.</span></label>
+                            <label className="text-xs font-bold text-slate-600">Etiqueta Cocina<input maxLength={120} value={datosAdicionales.gastronomia_etiqueta_cocina || ''} onChange={(event) => setDatosAdicionales((actuales) => ({ ...actuales, gastronomia_configurada: true, gastronomia_etiqueta_cocina: event.target.value }))} placeholder="Ej.: Parrilla, Cocina caliente, Pastelería" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-800"/><span className="mt-1 block font-normal text-slate-500">Se imprime y se muestra en la comanda de cocina.</span></label>
+                            {metadataProductoDisponible === false && <p className="md:col-span-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-900">Para guardar la estación y la etiqueta de cocina, aplicá <b>supabase/migrations/20261222001600_restaurante_productos_cocina.sql</b> en Supabase antes de registrar este producto.</p>}
+                        </div>
+                    </section>}
                     {esGastronomia && <section className="overflow-hidden rounded-xl border border-orange-200 bg-orange-50/40 shadow-sm">
                         <div className="border-b border-orange-100 px-5 py-4"><h3 className="font-bold text-slate-800">🍽️ Configuración gastronómica</h3><p className="mt-1 text-xs text-slate-600">Opciones del producto para cocina y pedidos.</p></div>
                         <div className="grid gap-4 p-5 sm:grid-cols-2">
-                            <label className="flex items-center gap-2 rounded-lg border border-orange-100 bg-white p-3 text-sm"><input type="checkbox" checked={datosAdicionales.gastronomia_enviar_cocina ?? (ajustesEmpresa.pizza_send_to_kitchen !== false)} onChange={(event) => setDatosAdicionales((actuales) => ({ ...actuales, gastronomia_configurada: true, gastronomia_enviar_cocina: event.target.checked }))} /> Enviar este producto a cocina</label>
+                            {!mostrarConfiguracionCocina && <label className="flex items-center gap-2 rounded-lg border border-orange-100 bg-white p-3 text-sm"><input type="checkbox" checked={datosAdicionales.gastronomia_enviar_cocina ?? (ajustesEmpresa.pizza_send_to_kitchen !== false)} onChange={(event) => setDatosAdicionales((actuales) => ({ ...actuales, gastronomia_configurada: true, gastronomia_enviar_cocina: event.target.checked }))} /> Enviar este producto a cocina</label>}
                             <label className="flex items-center gap-2 rounded-lg border border-orange-100 bg-white p-3 text-sm"><input type="checkbox" checked={datosAdicionales.gastronomia_permitir_notas ?? true} onChange={(event) => setDatosAdicionales((actuales) => ({ ...actuales, gastronomia_configurada: true, gastronomia_permitir_notas: event.target.checked }))} /> Permitir instrucciones especiales</label>
                             <div className="sm:col-span-2"><p className="mb-2 text-xs font-semibold text-slate-600">Canales para este producto</p><div className="flex flex-wrap gap-2">{[['local','Consumo en el local','pizza_service_dine_in'],['retiro','Retiro','pizza_service_pickup'],['delivery','Delivery','pizza_service_delivery']].map(([id,label])=>{const canales=datosAdicionales.gastronomia_canales || [['local','pizza_service_dine_in'],['retiro','pizza_service_pickup'],['delivery','pizza_service_delivery']].filter(([,key])=>ajustesEmpresa[key]!==false).map(([canal])=>canal);return <label key={id} className="flex items-center gap-2 rounded-full border border-orange-200 bg-white px-3 py-1.5 text-sm"><input type="checkbox" checked={canales.includes(id)} onChange={(event)=>setDatosAdicionales((actuales)=>({ ...actuales, gastronomia_configurada: true, gastronomia_canales: event.target.checked?[...new Set([...canales,id])]:canales.filter((canal)=>canal!==id)}))}/>{label}</label>;})}</div></div>
                             <label className="flex items-center gap-2 rounded-lg border border-orange-100 bg-white p-3 text-sm font-semibold"><input type="checkbox" checked={Boolean(datosAdicionales.es_pizza)} onChange={(event) => setDatosAdicionales((actuales) => ({ ...actuales, gastronomia_configurada: true, es_pizza: event.target.checked }))} /> Registrar este producto como pizza</label>
@@ -1020,6 +1037,7 @@ const AgregarProducto = ({ onGuardado, onCancelar, productoEditar, ubicacionId }
                                     <input type="checkbox" checked={tipoProducto === 'Variable' ? false : administraStock} disabled={tipoProducto === 'Variable'} onChange={(e) => setAdministraStock(e.target.checked)} />
                                     <span className="text-sm">{t('yes')}</span>
                                 </label>
+                                <p className="mt-1 max-w-xs text-[11px] text-slate-500">{tipoProducto === 'Variable' || administraStock ? 'Controla las existencias y limita la venta a la cantidad disponible.' : 'Se puede vender aunque el stock llegue a cero; la venta no descuenta existencias.'}</p>
                             </div>
                             <div>
                                 <label className="block text-xs font-semibold text-slate-600 mb-1.5">{t('alertQuantity')}</label>

@@ -47,7 +47,7 @@ function PedidoCard({ pedido, onAvanzar, onCancelar, onEditar, guardando, objeti
     <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs font-bold uppercase tracking-wide text-orange-600">{esDelivery ? 'Delivery' : esRetiro ? 'Para llevar' : pedido.mesa_nombre || 'Pedido QR'} · {pedido.numero_pedido}</p><h3 className="mt-1 text-lg font-black text-slate-900">{pedido.estado === 'pendiente' ? 'Nuevo pedido' : pedido.estado === 'completado' ? (pedido.estacion_id ? 'Estación lista' : esDelivery ? 'Listo para despacho' : esRetiro ? 'Listo · cobrar en POS' : 'Listo para cobrar') : 'En preparación'}</h3></div><span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${fueraObjetivo ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-600'}`}><Clock3 size={13}/>{FECHA(pedido.creado_en)} · {minutos} min</span></div>
     {esDelivery && <div className="rounded-lg border border-blue-100 bg-blue-50 p-3 text-sm text-blue-950"><p className="font-bold">{pedido.cliente_nombre}{pedido.cliente_telefono ? ` · ${pedido.cliente_telefono}` : ''}</p><p className="mt-1">Entrega: {pedido.delivery_direccion || 'Dirección por confirmar'}</p></div>}
     {pedido.estacion_nombre && <p className="mt-2 text-xs font-bold text-blue-700">{pedido.estacion_nombre}</p>}
-    <div className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-100">{(pedido.items || []).map((item, index) => <div key={`${pedido.id}-${index}`} className="flex justify-between gap-3 px-3 py-2 text-sm"><span><b>{item.cantidad}×</b> {item.nombre}</span><span className="text-slate-500">{importe(item.subtotal)}</span></div>)}</div>
+    <div className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-100">{(pedido.items || []).map((item, index) => <div key={`${pedido.id}-${index}`} className="flex justify-between gap-3 px-3 py-2 text-sm"><span><b>{item.cantidad}×</b> {item.nombre}{item.etiqueta_cocina && <small className="mt-0.5 block font-semibold text-blue-700">{item.etiqueta_cocina}</small>}</span><span className="text-slate-500">{importe(item.subtotal)}</span></div>)}</div>
     {pedido.nota && <p className="mt-3 rounded-lg bg-amber-50 p-2.5 text-sm text-amber-900">Nota: {pedido.nota}</p>}
     <div className="mt-3 flex items-center justify-between gap-3"><span className="font-bold text-slate-700">{pedido.estacion_id ? 'Subtotal estación' : 'Total'} {importe(pedido.total)}</span><div className="flex flex-wrap justify-end gap-2">{!esDelivery && onEditar && <button type="button" disabled={guardando} onClick={() => onEditar(pedido)} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 px-3 py-2 text-sm font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-50"><Pencil size={14}/>Corregir</button>}{!esDelivery && onCancelar && <button disabled={guardando} onClick={() => onCancelar([pedido.id], pedido.mesa_nombre || 'pedido')} className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50">Cancelar</button>}{pedido.estado === 'completado' ? <span className="rounded-lg bg-emerald-100 px-3 py-2 text-sm font-bold text-emerald-800">{pedido.estacion_id ? 'Estación completada' : esDelivery ? pedido.delivery_estado === 'en_camino' ? 'Repartidor en camino' : pedido.delivery_estado === 'asignado' ? 'Repartidor asignado' : 'Listo · espera repartidor' : 'Listo · espera cobro'}</span> : <button disabled={guardando} onClick={() => onAvanzar(pedido, siguiente)} className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-bold text-white hover:bg-slate-700 disabled:opacity-50">{guardando ? 'Guardando…' : pedido.estado === 'pendiente' ? 'Comenzar preparación' : 'Marcar listo'}</button>}</div></div>
   </article>;
@@ -83,7 +83,7 @@ function CocinaProTicket({ pedido, guardando, objetivoMinutos, empresaNombre, on
       {(pedido.items || []).map((item, index) => <div className="kitchen-pro-ticket-item" key={`${pedido.id}-${pedido.estacion_id || 'general'}-${index}`}>
         <span className="kitchen-item-check" aria-hidden="true"/>
         <span className="kitchen-item-quantity">{item.cantidad}×</span>
-        <strong>{item.nombre}</strong>
+        <strong>{item.nombre}{item.etiqueta_cocina && <small className="mt-1 block text-sm font-semibold text-amber-700">{item.etiqueta_cocina}</small>}</strong>
       </div>)}
       {pedido.nota && <p className="kitchen-pro-ticket-note">Nota: {pedido.nota}</p>}
     </div>
@@ -532,7 +532,7 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
     if (tareasCocina === null) return estacionSeleccionada === 'todas' ? pedidosParaCocina : [];
     return pedidosParaCocina.flatMap((pedido) => {
       const tareas = tareasCocina.filter((tarea) => tarea.pedido_id === pedido.id);
-      if (!tareas.length) return estacionSeleccionada === 'todas' ? [pedido] : [];
+      if (!tareas.length) return [];
       return tareas.filter((tarea) => estacionSeleccionada === 'todas'
         || (estacionSeleccionada === 'mis_estaciones'
           ? estacionesCocina.some((e) => String(e.id) === tarea.estacion_id && (e.usuarios || []).includes(usuarioAuthId))

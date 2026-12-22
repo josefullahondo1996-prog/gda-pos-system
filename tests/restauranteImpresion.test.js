@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { idImpresora, planificarImpresionCocina } from '../src/utils/restauranteImpresion.js';
+import { buildEscPosKitchenTicket } from '../src/utils/escposPrinter.js';
 
 test('separa las líneas y respeta la impresora y la pausa de cada estación', () => {
   const pedido = { id: 'p', items: [{ nombre: 'Pizza' }, { nombre: 'Agua' }] };
@@ -23,4 +24,14 @@ test('una impresora configurada ausente genera aviso y no redirige el ticket', (
     [{ id: 'c', impresora_id: 'inexistente' }], [], { id: 'general' });
   assert.equal(plan.trabajos.length, 0);
   assert.equal(plan.avisos.length, 1);
+});
+
+test('el ticket de cocina imprime la etiqueta configurada en el producto', () => {
+  const bytes = Buffer.from(buildEscPosKitchenTicket({
+    numero_pedido: 'KOT-1',
+    items: [{ nombre: 'Hamburguesa', cantidad: 1, etiqueta_cocina: 'Sin cebolla' }],
+  }), 'base64');
+  const texto = bytes.toString('latin1');
+  assert.match(texto, /HAMBURGUESA/);
+  assert.match(texto, /Sin cebolla/);
 });

@@ -13,6 +13,8 @@ import { useNotificacion } from './NotificacionContext';
 import PizzaCustomizer from './PizzaCustomizer';
 import MapaDelivery, { zonaEnCoordenadas } from './MapaDelivery';
 import { agregarLineaPizza } from './utils/restauranteComanda';
+import { productoVisibleEnMenuRestaurante } from './utils/restauranteProducto';
+import { administraStockProducto } from './utils/stockProducto';
 
 const dinero = (valor) => `Gs ${Number(valor || 0).toLocaleString('es-PY', { maximumFractionDigits: 0 })}`;
 const PESTANAS = [
@@ -29,6 +31,7 @@ function armarMenu({ productos, pizzas, presentaciones, grupos, adicionales, fot
   const pizzaPorProducto = new Map((pizzas || []).map((pizza) => [String(pizza.producto_id), pizza]));
   return (productos || [])
     .filter((producto) => producto.activo !== false)
+    .filter(productoVisibleEnMenuRestaurante)
     .filter((producto) => !catalogo.categoria?.length || catalogo.categoria.includes(producto.categoria))
     .filter((producto) => !catalogo.marca?.length || catalogo.marca.includes(producto.marca))
     .filter((producto) => catalogo.precio_min == null || Number(producto.precio_venta || 0) >= Number(catalogo.precio_min))
@@ -40,15 +43,16 @@ function armarMenu({ productos, pizzas, presentaciones, grupos, adicionales, fot
     .map((producto) => {
       const pizza = pizzaPorProducto.get(String(producto.id));
       const stockSucursal = Number(stocks.get(String(producto.id)) || 0);
-      const stock = stocks.has(String(producto.id)) && stockSucursal > 0
-        ? stockSucursal
+      const stock = stocks.has(String(producto.id))
+        ? Math.max(0, stockSucursal)
         : Math.max(0, Number(producto.stock_actual) || 0);
+      const controlaStock = administraStockProducto(producto) && !/servicio/i.test(producto.categoria || '');
       if (!pizza) return {
         ...producto,
         precio: Number(producto.precio_venta) || 0,
         imagen: producto.imagen_url || '',
-        stock_disponible: /servicio/i.test(producto.categoria || '') ? null : stock,
-        disponible: /servicio/i.test(producto.categoria || '') || stock > 0,
+        stock_disponible: controlaStock ? stock : null,
+        disponible: !controlaStock || stock > 0,
         pizza: null,
       };
       const presentacionesPizza = (presentaciones || []).filter((item) => item.pizza_id === pizza.id && item.disponible);
@@ -254,7 +258,7 @@ export default function RestaurantePOS() {
       setError('');
       const consultas = [
         supabase.from('catalogos_qr_mesas').select('id,nombre,public_token,activo').eq('empresa_id', empresaId).eq('catalogo_id', catalogo.id).eq('activo', true).order('nombre'),
-        supabase.from('productos').select('id,nombre,codigo,descripcion,precio_venta,stock_actual,imagen_url,categoria,marca,activo').eq('empresa_id', empresaId).eq('activo', true).order('nombre').limit(1000),
+        supabase.from('productos').select('id,nombre,codigo,descripcion,precio_venta,stock_actual,administra_stock,imagen_url,categoria,marca,activo,datos_adicionales').eq('empresa_id', empresaId).eq('activo', true).order('nombre').limit(1000),
         supabase.from('pizzas').select('id,producto_id,activo,destacado,visible_catalogo,permitir_mitad_mitad,max_sabores').eq('empresa_id', empresaId),
         supabase.from('pizza_presentaciones').select('id,pizza_id,nombre,diametro_cm,precio_venta,precio_promocional,disponible,orden').eq('empresa_id', empresaId).eq('disponible', true).order('orden'),
         supabase.from('pizza_grupos_opciones').select('id,pizza_id,nombre,minimo,maximo,obligatorio,permite_mitad_mitad,activo,orden').eq('empresa_id', empresaId).eq('activo', true).order('orden'),
@@ -267,7 +271,10 @@ export default function RestaurantePOS() {
       const [rMesas, rProductos, rPizzas, rPresentaciones, rGrupos, rAdicionales, rFotos, rStock] = results;
       const failure = rMesas.error || rProductos.error || rPizzas.error || rPresentaciones.error || rGrupos.error || rAdicionales.error || rStock?.error;
       if (failure) {
-        setError(`No se pudo preparar el menú: ${failure.message}`);
+        const faltaMetadataCocina = rProductos.error?.code === '42703' || rProductos.error?.code === 'PGRST204';
+        setError(faltaMetadataCocina
+          ? `No se pudo filtrar el menú gastronómico. Aplicá supabase/migrations/20261222001600_restaurante_productos_cocina.sql en Supabase. ${rProductos.error.message}`
+          : `No se pudo preparar el menú: ${failure.message}`);
         setMesas([]);
         setProductos([]);
       } else {
@@ -618,11 +625,11 @@ export default function RestaurantePOS() {
 
           {cargando ? <div className="grid min-h-64 place-items-center text-sm text-slate-500"><span><LoaderCircle className="mx-auto mb-2 animate-spin"/>Cargando menú…</span></div>
             : !catalogo ? <div className="mt-6 rounded-xl border border-dashed border-slate-600 p-10 text-center text-sm text-slate-300">No hay un menú activo. Configurá el catálogo QR en Restaurante → Configuración.</div>
-              : !productosFiltrados.length ? <div className="mt-6 rounded-xl border border-dashed border-slate-600 p-10 text-center text-sm text-slate-300">{vistaProductos === 'servicios' ? 'No hay productos en la categoría Servicios. Clasificá tus servicios con esa categoría para mostrarlos aquí.' : 'No hay productos disponibles para este menú o búsqueda.'}</div>
+              : !productosFiltrados.length ? <div className="mt-6 rounded-xl border border-dashed border-slate-600 p-10 text-center text-sm text-slate-300">{vistaProductos === 'servicios' ? 'No hay servicios habilitados para el menú del restaurante.' : busqueda.trim() || categoria !== 'Todas' ? 'No hay productos que coincidan con esta búsqueda o categoría.' : 'No hay productos habilitados para el menú del restaurante. En cada producto, activa “Mostrar en menú del restaurante”.'}</div>
                 : <div className="restaurant-product-grid grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-8">{productosFiltrados.map((producto) => <article key={producto.id} className="restaurant-product-card group h-[180px] overflow-hidden rounded-xl border border-slate-300 bg-white transition hover:border-orange-300 hover:shadow-md">
                   <button type="button" onClick={() => agregarProducto(producto)} disabled={!producto.disponible} aria-label={producto.pizza ? `Personalizar ${producto.nombre}` : `Agregar ${producto.nombre}`} className="block w-full text-left disabled:cursor-not-allowed disabled:opacity-60">
                     <div style={{backgroundColor: coloresProducto(producto.nombre)}} className="restaurant-product-image relative grid h-[88px] place-items-center overflow-hidden bg-[#671f22]">{producto.imagen ? <img src={producto.imagen} alt="" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-[1.03]"/> : <span className="text-2xl font-black text-white/80">{producto.nombre?.split(/\s+/).slice(0, 3).map(p => p[0]).join('').toUpperCase() || '?'}</span>}</div>
-                    <div className="restaurant-product-info flex h-[92px] flex-col p-2"><h2 className="line-clamp-2 min-h-8 text-xs font-bold leading-4 text-slate-800">{producto.nombre}</h2><div className="mt-auto flex items-end justify-between gap-1"><span className="truncate text-xs font-black text-emerald-700">{producto.pizza ? `Desde ${dinero(Math.min(...producto.pizza.presentaciones.map((item) => Number(item.precio_promocional ?? item.precio_venta) || 0)))}` : dinero(producto.precio)}</span><span className={`shrink-0 text-[9px] font-bold ${producto.pizza || producto.disponible ? 'text-slate-500' : 'text-rose-600'}`}>{producto.pizza ? 'Receta' : producto.stock_disponible == null ? 'Servicio' : producto.disponible ? `${producto.stock_disponible}` : 'Sin stock'}</span></div></div>
+                    <div className="restaurant-product-info flex h-[92px] flex-col p-2"><h2 className="line-clamp-2 min-h-8 text-xs font-bold leading-4 text-slate-800">{producto.nombre}</h2><div className="mt-auto flex items-end justify-between gap-1"><span className="truncate text-xs font-black text-emerald-700">{producto.pizza ? `Desde ${dinero(Math.min(...producto.pizza.presentaciones.map((item) => Number(item.precio_promocional ?? item.precio_venta) || 0)))}` : dinero(producto.precio)}</span><span className={`shrink-0 text-[9px] font-bold ${producto.pizza || producto.disponible ? 'text-slate-500' : 'text-rose-600'}`}>{producto.pizza ? 'Receta' : !administraStockProducto(producto) || /servicio/i.test(producto.categoria || '') ? 'Sin control' : producto.disponible ? `${producto.stock_disponible}` : 'Sin stock'}</span></div></div>
                   </button>
                 </article>)}</div>}
           </div>
