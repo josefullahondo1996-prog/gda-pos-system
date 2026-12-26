@@ -1,0 +1,59 @@
+.cobro-orden-overlay{position:fixed;inset:0;z-index:11000;display:grid;place-items:center;background:rgba(0,0,0,.55);padding:12px;color:#172033}
+.cobro-orden-dialogo{width:min(960px,100%);height:min(840px,92dvh);display:flex;flex-direction:column;overflow:hidden;border-radius:15px;background:#fafafa;box-shadow:0 20px 65px #0004}
+.cobro-orden-barra{height:44px;flex:none;background:#0d1422;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:11px;font-weight:800;letter-spacing:.06em}
+.cobro-orden-barra small{color:#94a3b8;letter-spacing:0;font-weight:500;margin-left:8px}
+.cobro-orden-barra button{color:#cbd5e1;padding:4px;cursor:pointer}
+.cobro-orden-cuerpo{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);min-height:0;flex:1}
+.cobro-orden-detalle{overflow-y:auto;background:#fafafa;padding:16px}
+.cobro-orden-titulo,.cobro-orden-linea,.cobro-orden-total>div{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cobro-orden-titulo h2{font-size:21px;font-weight:800;color:#172033;margin:0}
+.cobro-orden-titulo span{border-radius:20px;background:#e1ebff;color:#2459be;font-size:11px;font-weight:700;padding:4px 9px}
+.cobro-orden-referencia{font-size:11px;color:#7a8290;margin:3px 0 14px}
+.cobro-orden-resumen{border-top:1px solid #e4ded5;display:flex;justify-content:flex-end;padding:10px 0 4px}
+.cobro-orden-resumen button{display:flex;align-items:center;gap:4px;border:1px solid #d9a34b;border-radius:18px;padding:4px 10px;color:#89621b;font-size:12px;font-weight:700}
+.cobro-orden-linea{padding:11px 0;border-bottom:1px solid #e9e4dc;font-size:13px}
+.cobro-orden-linea:last-child{border:0}
+.cobro-orden-linea>div{flex:1;min-width:0}
+.cobro-orden-linea strong{font-weight:750}
+.cobro-orden-linea small{display:block;width:max-content;background:#999;color:white;font-size:9px;font-weight:700;border-radius:12px;padding:2px 6px;margin-top:3px}
+.cobro-orden-linea>span{color:#777;font-size:12px;font-weight:700}
+.cobro-orden-linea>b{min-width:76px;text-align:right;font-size:14px}
+.cobro-orden-pagos{overflow:hidden;background:#e9eef3;border-left:1px solid #d8dfe7;display:flex;flex-direction:column;min-height:0}
+.cobro-orden-pagos-scroll{overflow-y:auto;overscroll-behavior:contain;padding:16px;display:flex;flex-direction:column;gap:8px;min-height:0;flex:1}
+.cobro-orden-acciones{display:flex;flex-direction:column;gap:8px;padding:12px 16px 16px;border-top:1px solid #d8dfe7;box-shadow:0 -3px 8px #162a4010;flex:none}
+.cobro-orden-total{background:#fafafa;border:1px solid #d6dee8;border-radius:12px;padding:14px;box-shadow:0 2px 6px #162a4010}
+.cobro-orden-total>div{font-size:13px;margin-bottom:7px;color:#334155}
+.cobro-orden-total b{color:#172033}
+.cobro-orden-total .cobro-orden-total-final{border-top:1px solid #e3ddd3;margin:8px 0 0;padding-top:9px;font-size:16px}
+.cobro-orden-total-final b{font-size:24px;color:#08765e}
+.cobro-orden-pagos h3{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#718096;font-weight:800;margin:2px 0 -4px}
+.cobro-orden-grupo{display:flex;flex-wrap:wrap;gap:5px;background:#faf8f4;border:1px solid #e1d7c6;border-radius:10px;padding:8px}
+.cobro-orden-grupo button,.cobro-orden-personas{border:1px solid #d8cdbb;border-radius:18px;padding:5px 9px;font-size:12px;font-weight:700;background:#fff}
+.cobro-orden-grupo .activo{background:#172033;color:#ffd574;border-color:#172033}
+.cobro-orden-personas{display:flex;gap:8px;align-items:center;border-radius:7px}
+.cobro-orden-personas input{width:56px}
+.cobro-orden-personas select{min-width:0;flex:1}
+.cobro-orden-documento,.cobro-orden-precuenta,.cobro-orden-confirmar,.cobro-orden-sin-imprimir,.cobro-orden-agregar{border-radius:8px;padding:9px;font-size:13px;font-weight:750;display:flex;align-items:center;justify-content:center;gap:6px}
+.cobro-orden-documento{background:#0d1422;color:#fff;font-size:12px}
+.cobro-orden-nota{font-size:11px;color:#68768a;margin:0}
+.cobro-orden-metodos{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.cobro-orden-metodos button{display:flex;align-items:center;gap:5px;background:#fafafa;border:1px solid #ccd7e6;border-radius:8px;padding:9px 7px;text-align:left;font-size:12px;font-weight:700}
+.cobro-orden-metodos svg{color:#3566ed}
+.cobro-orden-metodos .seleccionado{border-color:#91afff;background:#edf3ff}
+.cobro-orden-agregar{border:1px dashed #88b4f4;background:#edf3fc;color:#245ac4}
+.cobro-orden-lista-pagos{display:grid;gap:6px}
+.cobro-orden-pago{background:#fafafa;border:1px solid #ddd8d0;border-radius:9px;padding:8px}
+.cobro-orden-pago small{font-size:11px;color:#64748b;font-weight:700}
+.cobro-orden-pago>div{display:flex;align-items:center;gap:5px}
+.cobro-orden-pago span,.cobro-orden-pago select,.cobro-orden-pago input{background:white;border:1px solid #d4dce5;border-radius:4px;padding:6px;font-size:12px}
+.cobro-orden-pago select{min-width:0;flex:1}
+.cobro-orden-pago input{width:30%;min-width:60px;text-align:right;font-weight:700}
+.cobro-orden-pago button{color:#c45b5b;font-size:18px}
+.cobro-orden-precuenta{background:#1e293b;color:white}
+.cobro-orden-estado{display:flex;align-items:center;gap:7px;border:1px solid #e3c58a;background:#fff5dd;color:#845b19;border-radius:9px;padding:9px;font-size:13px}
+.cobro-orden-estado.completo{border-color:#b7dbc1;background:#e8f3eb;color:#17633a}
+.cobro-orden-estado small{display:block;font-size:11px;margin-top:2px}
+.cobro-orden-confirmar{background:#059669;color:white}
+.cobro-orden-sin-imprimir{border:1px solid #059669;background:#fafafa;color:#08765e}
+.cobro-orden-pagos button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:680px){.cobro-orden-cuerpo{display:block;overflow-y:auto}.cobro-orden-detalle,.cobro-orden-pagos,.cobro-orden-pagos-scroll{overflow:visible}.cobro-orden-pagos{border-left:0;border-top:1px solid #d8dfe7}.cobro-orden-dialogo{height:94dvh}}

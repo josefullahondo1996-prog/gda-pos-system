@@ -21,6 +21,7 @@ import { cantidadInicial, pasoCantidad, cantidadValida, cantidadVisible, cantida
 import { useLanguage } from './LanguageContext';
 import LogoPyPos from './LogoPyPos';
 import PizzaCustomizer from './PizzaCustomizer';
+import CobroOrdenRestaurante from './CobroOrdenRestaurante';
 
 const formatGs = (valor) => `Gs ${Number(valor || 0).toLocaleString('es-PY')}`;
 const BanderaMoneda = ({ codigo, className = 'h-7 w-7' }) => {
@@ -37,7 +38,7 @@ const BanderaMoneda = ({ codigo, className = 'h-7 w-7' }) => {
   </svg>;
 };
 
-const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInicial = null, pedidoDeliveryInicial = null, onPedidoRestauranteImportado, onVolver, onSolicitarCierre, onNuevoGasto, onAbrirGuia }) => {
+const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInicial = null, pedidoDeliveryInicial = null, onPedidoRestauranteImportado, onVolver, onSolicitarCierre, onNuevoGasto, onAbrirGuia, modoIncrustado = false, cobroSoloDialogo = false, onCerrarCobro }) => {
   const { t } = useLanguage();
   const { id: empresaId, nombre: nombreEmpresa, direccion: direccionEmpresa, telefono: telefonoEmpresa, ruc: rucEmpresa, logo_url: logoEmpresa } = useEmpresaInfo();
   const { ajustes: ajustesEmpresa, cargando: cargandoAjustesEmpresa } = useConfiguracionEmpresa(empresaId);
@@ -137,6 +138,13 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
   const [marcasEmpresa, setMarcasEmpresa] = useState([]);
   const [carrito, setCarrito] = useState([]);
   const [pedidoRestaurante, setPedidoRestaurante] = useState(null);
+  const [cobroRestauranteAbierto, setCobroRestauranteAbierto] = useState(false);
+  const [metodoCobroRestaurante, setMetodoCobroRestaurante] = useState('Efectivo');
+  const [recibidoCobroRestaurante, setRecibidoCobroRestaurante] = useState('');
+  const [imprimirCobroRestaurante, setImprimirCobroRestaurante] = useState(false);
+  const [guardandoCobroRestaurante, setGuardandoCobroRestaurante] = useState(false);
+  const [errorCobroOrden, setErrorCobroOrden] = useState('');
+  const cobroRestauranteEnCurso = useRef(false);
   const [pedidoDelivery, setPedidoDelivery] = useState(null);
   const pedidoVinculado = Boolean(pedidoRestaurante || pedidoDelivery);
   const pedidoRestauranteCargadoRef = useRef(null);
@@ -564,13 +572,26 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
         const primera = pedidos[0];
         setCliente(primera.mesa_nombre || primera.cliente_nombre || 'Cliente Ocasional');
         setNotaVenta([`Cuenta QR ${primera.mesa_nombre || 'Mesa'} · ${pedidos.map((pedido) => pedido.numero_pedido).join(', ')}`, ...pedidos.map((pedido) => pedido.nota).filter(Boolean)].join(' | '));
-        setPedidoRestaurante({ ids: pedidos.map((pedido) => pedido.id), mesa_nombre: primera.mesa_nombre, numero_pedido: pedidos.length === 1 ? primera.numero_pedido : `${pedidos.length} comandas` });
+        const impuestos = filas.map((fila) => {
+          const tasa = String(fila.iva || '').match(/(\d+(?:[.,]\d+)?)\s*%/);
+          if (!tasa || (fila.tipo_impuesto && fila.tipo_impuesto !== 'Incluido')) return null;
+          const porcentaje = Number(tasa[1].replace(',', '.'));
+          return Number(fila.qr_subtotal_fijo) * porcentaje / (100 + porcentaje);
+        });
+        const ivaIncluido = impuestos.some((valor) => valor === null) ? null : Math.round(impuestos.reduce((a, b) => a + b, 0));
+        setPedidoRestaurante({ ids: pedidos.map((pedido) => pedido.id), mesa_nombre: primera.mesa_nombre, cliente_nombre: primera.cliente_nombre, ivaIncluido, numero_pedido: pedidos.length === 1 ? primera.numero_pedido : `${pedidos.length} comandas` });
+        setMonedaVenta('PYG');
+        setMetodoCobroRestaurante('Efectivo');
+        setRecibidoCobroRestaurante(String(pedidos.reduce((suma, pedido) => suma + Number(pedido.total || 0), 0)));
+        setImprimirCobroRestaurante(false);
+        setCobroRestauranteAbierto(true);
         notificarRef.current.info(`Cuenta de ${primera.mesa_nombre || 'mesa'} cargada con ${pedidos.length} comanda(s). Revisa el total y cobra con el método habitual.`);
-        onPedidoRestauranteImportadoRef.current?.();
+        if (!cobroSoloDialogo) onPedidoRestauranteImportadoRef.current?.();
       } catch (error) {
         if (vigente) {
           notificarRef.current.error(error.message || 'No se pudo abrir el pedido QR en el POS.');
-          onPedidoRestauranteImportadoRef.current?.();
+          if (cobroSoloDialogo) setErrorCobroOrden(error.message || 'No se pudo cargar la cuenta.');
+          else onPedidoRestauranteImportadoRef.current?.();
         }
       }
     };
@@ -579,7 +600,7 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
       vigente = false;
       if (pedidoRestauranteCargadoRef.current === clavePedidos) pedidoRestauranteCargadoRef.current = null;
     };
-  }, [pedidoRestauranteInicial?.id, pedidoRestauranteInicial?.ids, cargando, empresaId, productos]);
+  }, [pedidoRestauranteInicial?.id, pedidoRestauranteInicial?.ids, cargando, empresaId, productos, cobroSoloDialogo]);
 
   useEffect(() => {
     const pedidoId = pedidoDeliveryInicial?.id ? String(pedidoDeliveryInicial.id) : '';
@@ -868,6 +889,7 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
   const vaciarCarrito = () => {
     setCarrito([]);
     setPedidoRestaurante(null);
+    setCobroRestauranteAbierto(false);
     setPedidoDelivery(null);
     setMontoPagado('');
     setDescuento('');
@@ -878,7 +900,8 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
     setPersonalServicio(nombreUsuarioActualVenta || '');
   };
 
-  const subtotal = carrito.reduce((acc, item) => acc + (item.precio_venta || item.precio || 0) * item.cantidad, 0);
+  const subtotal = carrito.reduce((acc, item) => acc + (item.qr_subtotal_fijo != null
+    ? Number(item.qr_subtotal_fijo) : (item.precio_venta || item.precio || 0) * item.cantidad), 0);
   const totalArticulos = carrito.reduce((acc, item) => acc + item.cantidad, 0);
   const resultadoCalculadora = useMemo(() => {
     const a = Number(calculadoraA);
@@ -963,7 +986,7 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
   const vueltoEnMoneda = monedaVenta === 'PYG' ? vuelto : convertirDesdeGs(vuelto);
   const saldoPendienteEnMoneda = monedaVenta === 'PYG' ? saldoPendiente : convertirDesdeGs(saldoPendiente);
 
-  const procesarVenta = async (tipoOperacion = 'venta', datosPagoMultiple = null, metodoForzado = null, notaForzada = null) => {
+  const procesarVenta = async (tipoOperacion = 'venta', datosPagoMultiple = null, metodoForzado = null, notaForzada = null, imprimirTicket = true) => {
     if (carrito.length === 0) return alert('El carrito está vacío');
     if (pedidoDelivery && tipoOperacion !== 'venta') {
       alert('El pedido delivery ya fue cobrado por el repartidor y solo puede facturarse como una venta en efectivo.');
@@ -1175,7 +1198,7 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
       window.dispatchEvent(new Event('stock-actualizado'));
 
       // Reflejamos el nuevo stock en la grilla al instante, sin esperar a recargar la página
-      setProductos((prev) => {
+      if (!cobroSoloDialogo) setProductos((prev) => {
         let updated = prev.map((p) => {
           const vendido = carrito.find((item) => item.id === p.id);
           if (p.pizza?.id || vendido?.configuracion_pizza?.presentacion_id) return p;
@@ -1216,7 +1239,9 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
         })),
       };
       const empresaTicket = { nombre: nombreEmpresa, direccion: direccionEmpresa, telefono: telefonoEmpresa, ruc: rucEmpresa, logo_url: logoEmpresa };
-      if (impresoraConfig?.connection === 'Network') {
+      if (!imprimirTicket) {
+        notificar.exito('Cobro registrado correctamente.');
+      } else if (impresoraConfig?.connection === 'Network') {
         try {
           await checkPrinterBridge();
         } catch {
@@ -1256,7 +1281,33 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
 
   const cobrarConMetodo = (metodo) => {
     if (carrito.length === 0) return alert('El carrito está vacío');
+    if (pedidoRestaurante) {
+      setMetodoCobroRestaurante(metodo);
+      setCobroRestauranteAbierto(true);
+      return;
+    }
     procesarVenta('venta', null, metodo);
+  };
+
+  const confirmarCobroRestaurante = async () => {
+    if (cobroRestauranteEnCurso.current || !pedidoRestaurante) return;
+    const recibido = metodoCobroRestaurante === 'Efectivo' ? Number(recibidoCobroRestaurante) : totalConAjustes;
+    if (!Number.isFinite(recibido) || recibido < totalConAjustes) return;
+    const cambio = recibido - totalConAjustes;
+    const resumen = {
+      metodoPago: metodoCobroRestaurante, montoPagadoGs: totalConAjustes, saldoPendienteGs: 0,
+      montoVueltoGs: cambio, montoVueltoEntregadoGs: cambio, metodoVuelto: 'Efectivo',
+      filas: [{ moneda: 'PYG', cantidad: totalConAjustes, montoGs: totalConAjustes, tasa: 1, metodo: metodoCobroRestaurante }],
+      notaPagos: cambio > 0 ? `Efectivo recibido ${formatGs(recibido)} · Vuelto ${formatGs(cambio)}` : null,
+    };
+    cobroRestauranteEnCurso.current = true;
+    setGuardandoCobroRestaurante(true);
+    try {
+      await procesarVenta('venta', resumen, null, null, imprimirCobroRestaurante);
+    } finally {
+      cobroRestauranteEnCurso.current = false;
+      setGuardandoCobroRestaurante(false);
+    }
   };
 
   const procesarDelivery = () => {
@@ -1398,8 +1449,33 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
     // Si hay varias coincidencias parciales, no hacemos nada: que elija de la grilla
   };
 
+  if (cobroSoloDialogo) {
+    const cerrar = () => { if (!cobroRestauranteEnCurso.current) onCerrarCobro?.(false); };
+    const confirmar = async ({ credito, resumen, imprimir }) => {
+      if (cobroRestauranteEnCurso.current || !pedidoRestaurante) return;
+      cobroRestauranteEnCurso.current = true;
+      setGuardandoCobroRestaurante(true);
+      try {
+        const ventaId = await procesarVenta(credito ? 'credito' : 'venta', credito ? null : resumen, credito ? 'Crédito' : null, null, imprimir);
+        if (ventaId) onCerrarCobro?.(true);
+      } finally {
+        cobroRestauranteEnCurso.current = false;
+        setGuardandoCobroRestaurante(false);
+      }
+    };
+    if (errorCobroOrden || !pedidoRestaurante) return <div className="cobro-orden-overlay">
+      <section role="dialog" aria-modal="true" aria-label="Cargar cobro" className="w-full max-w-sm rounded-xl bg-white p-5 text-slate-900">
+        <p role={errorCobroOrden ? 'alert' : 'status'} className="mb-3 text-sm">{errorCobroOrden || 'Cargando cuenta de la orden…'}</p>
+        <button type="button" onClick={cerrar} className="rounded bg-slate-900 px-3 py-2 text-sm text-white">Cerrar</button>
+      </section>
+    </div>;
+    return <CobroOrdenRestaurante cuenta={pedidoRestaurante} items={carrito} total={totalConAjustes}
+      clientes={clientesDisponibles} cliente={cliente} onCliente={setCliente} guardando={guardandoCobroRestaurante}
+      onCerrar={cerrar} onConfirmar={confirmar} />;
+  }
+
   return (
-    <div className="pos-screen flex flex-col h-screen bg-gray-100 font-sans overflow-hidden">
+    <div className={`pos-screen flex min-h-0 flex-col ${modoIncrustado ? 'h-full' : 'h-screen'} bg-gray-100 font-sans overflow-hidden`}>
 
       {pedidoRestaurante && <div className="mx-3 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"><span><b>Cuenta QR de {pedidoRestaurante.mesa_nombre || 'mesa'} · {pedidoRestaurante.numero_pedido}</b> está cargada con sus precios originales. Los artículos están bloqueados para proteger el total. Revisa y selecciona cómo cobrar.</span><button type="button" onClick={vaciarCarrito} className="rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs font-bold text-emerald-800">Salir de esta cuenta</button></div>}
       {pedidoDelivery && <div className="mx-3 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-950"><span><b>Delivery {pedidoDelivery.numero_pedido}</b> · entrega confirmada. Total incluye envío de {formatGs(pedidoDelivery.delivery_costo)}. El repartidor recibió {formatGs(pedidoDelivery.efectivo_recibido)} y devolvió {formatGs(pedidoDelivery.vuelto)}. Los artículos y el importe están bloqueados; al cobrar se registra la venta en esta caja y se descuenta stock.</span><button type="button" onClick={vaciarCarrito} className="rounded-md border border-blue-300 bg-white px-2.5 py-1 text-xs font-bold text-blue-800">Salir del pedido</button></div>}
@@ -1419,7 +1495,7 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
           {ajustesEmpresa.enable_multicurrency && monedasDisponibles.length > 1 && (
             <label className="flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600">
               Moneda
-              <select aria-label="Moneda de la venta" value={monedaVenta} onChange={(event) => {
+              <select aria-label="Moneda de la venta" disabled={Boolean(pedidoRestaurante)} value={monedaVenta} onChange={(event) => {
                 const nuevaMoneda = event.target.value;
                 setMonedaVenta(nuevaMoneda);
                 guardarMonedaVenta(nuevaMoneda);
@@ -1825,6 +1901,23 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
           }}
         />
       )}
+      {pedidoRestaurante && cobroRestauranteAbierto && <div className="fixed inset-0 z-[11000] flex items-center justify-center bg-slate-950/60 p-3" role="presentation">
+        <section role="dialog" aria-modal="true" aria-labelledby="cobro-restaurante-titulo" className="max-h-[94dvh] w-full max-w-xl overflow-y-auto rounded-xl bg-white text-slate-900 shadow-2xl">
+          <header className="flex items-start justify-between gap-3 bg-slate-900 px-5 py-4 text-white">
+            <div><p className="text-xs font-bold uppercase tracking-wide text-orange-300">Restaurante · Cobro</p><h2 id="cobro-restaurante-titulo" className="mt-1 text-xl font-bold">{pedidoRestaurante.mesa_nombre || 'Cuenta de mesa'}</h2><p className="mt-1 text-xs text-slate-300">{pedidoRestaurante.numero_pedido}</p></div>
+            <button type="button" aria-label="Cerrar revisión de cobro" disabled={guardandoCobroRestaurante} onClick={() => setCobroRestauranteAbierto(false)} className="rounded px-2 py-1 text-xl hover:bg-white/10">×</button>
+          </header>
+          <div className="space-y-4 p-5">
+            <div className="divide-y divide-slate-200 rounded-lg border border-slate-200">{carrito.map((item) => <div key={item.pos_line_key || item.id} className="flex justify-between gap-3 px-3 py-2 text-sm"><span>{item.cantidad}× {item.nombre}</span><strong className="shrink-0 tabular-nums">{formatGs(item.qr_subtotal_fijo ?? Number(item.precio_venta) * Number(item.cantidad))}</strong></div>)}</div>
+            <div className="flex justify-between rounded-lg bg-slate-100 px-4 py-3"><span className="font-bold">Total a cobrar</span><strong className="text-xl tabular-nums">{formatGs(totalConAjustes)}</strong></div>
+            <fieldset><legend className="mb-2 text-xs font-bold uppercase text-slate-600">Forma de pago</legend><div className="grid grid-cols-3 gap-2">{['Efectivo', 'Tarjeta', 'Transferencia bancaria'].map((metodo) => <button key={metodo} type="button" aria-pressed={metodoCobroRestaurante === metodo} disabled={guardandoCobroRestaurante} onClick={() => setMetodoCobroRestaurante(metodo)} className={`rounded-md border px-2 py-2 text-xs font-bold ${metodoCobroRestaurante === metodo ? 'border-orange-500 bg-orange-50 text-orange-800' : 'border-slate-300 bg-white text-slate-700'}`}>{metodo}</button>)}</div></fieldset>
+            {metodoCobroRestaurante === 'Efectivo' && <label className="block text-sm font-bold">Monto recibido (Gs.)<input type="number" min={totalConAjustes} step="1" value={recibidoCobroRestaurante} disabled={guardandoCobroRestaurante} onChange={(event) => setRecibidoCobroRestaurante(event.target.value)} className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 font-normal"/><span className="mt-2 block text-sm text-emerald-700">Vuelto {formatGs(Math.max(0, Number(recibidoCobroRestaurante || 0) - totalConAjustes))}</span>{Number(recibidoCobroRestaurante) < totalConAjustes && <span className="mt-1 block text-xs text-red-700">El efectivo debe cubrir el total.</span>}</label>}
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={imprimirCobroRestaurante} disabled={guardandoCobroRestaurante} onChange={(event) => setImprimirCobroRestaurante(event.target.checked)}/>Imprimir ticket al cobrar</label>
+          </div>
+          <footer className="flex justify-end gap-2 border-t bg-slate-50 px-5 py-3"><button type="button" disabled={guardandoCobroRestaurante} onClick={() => setCobroRestauranteAbierto(false)} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-bold">Volver</button><button type="button" disabled={guardandoCobroRestaurante || (metodoCobroRestaurante === 'Efectivo' && (recibidoCobroRestaurante === '' || !Number.isFinite(Number(recibidoCobroRestaurante)) || Number(recibidoCobroRestaurante) < totalConAjustes))} onClick={confirmarCobroRestaurante} className="rounded-md bg-orange-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{guardandoCobroRestaurante ? 'Registrando cobro…' : 'Confirmar cobro'}</button></footer>
+        </section>
+      </div>}
+      {pedidoRestaurante && !cobroRestauranteAbierto && <div className="mx-3 mt-2"><button type="button" onClick={() => setCobroRestauranteAbierto(true)} className="rounded-md bg-orange-600 px-3 py-2 text-sm font-bold text-white">Revisar cobro de la mesa</button></div>}
       <ModalPagoMultiple
         abierto={mostrarPagoMultiple}
         onCerrar={() => setMostrarPagoMultiple(false)}

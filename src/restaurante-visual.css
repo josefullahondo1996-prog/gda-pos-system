@@ -143,6 +143,85 @@
 .restaurant-catalogos .restaurant-modal { overflow:hidden auto; }
 .restaurant-catalogos .restaurant-modal > div:first-child { background:#4033bc; color:white; border-color:#3529a2; }
 .restaurant-catalogos .restaurant-modal > div:first-child h2,.restaurant-catalogos .restaurant-modal > div:first-child p { color:white; }
+
+/* Órdenes dentro del POS: barras compactas y comandas legibles como estación de trabajo. */
+.restaurant-order-workspace { display:flex; min-height:100%; flex-direction:column; background:#111b2d; color:#e5edf8; }
+.restaurant-order-toolbar { display:flex; min-height:56px; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; border-bottom:1px solid #29364b; padding:8px 12px; background:#0d1526; }
+.restaurant-order-type-filters,.restaurant-order-tools,.restaurant-order-status-filters { display:flex; min-width:0; flex-wrap:wrap; align-items:center; gap:6px; }
+.restaurant-order-type-filters button,.restaurant-order-status-filters button { display:inline-flex; min-height:32px; align-items:center; justify-content:center; gap:6px; border:1px solid #36445a; border-radius:8px; padding:5px 11px; background:#121d30; color:#d4deeb; font-size:12px; font-weight:700; white-space:nowrap; }
+.restaurant-order-type-filters button[aria-pressed="true"],.restaurant-order-status-filters button[aria-pressed="true"] { border-color:#2563eb; background:#2563eb; color:white; }
+.restaurant-order-type-filters button span,.restaurant-order-status-filters button span { display:inline-grid; min-width:18px; height:18px; place-items:center; border-radius:999px; padding:0 5px; background:#ffffff24; font-size:10px; }
+.restaurant-order-tools > button { display:inline-flex; min-height:32px; align-items:center; justify-content:center; gap:5px; border:1px solid #3a4659; border-radius:7px; padding:5px 9px; background:#1b2638; color:#dce6f2; font-size:11px; font-weight:700; white-space:nowrap; }
+.restaurant-order-tools > button.is-catalog { border-color:#047857; background:#07382f; color:#34d399; }
+.restaurant-order-tools > button.is-map { border-color:#475569; color:#e2e8f0; }
+.restaurant-order-tools > button.is-group { border-color:#0ea5e9; color:#38bdf8; }
+.restaurant-order-tools > button.is-group.is-active { background:#0a3344; }
+.restaurant-order-search { display:flex; width:min(220px, 55vw); min-height:34px; align-items:center; gap:7px; border:1px solid #526078; border-radius:6px; padding:0 9px; background:#111b2d; color:#94a3b8; }
+.restaurant-order-search input { width:100%; min-width:0; border:0; outline:0; background:transparent; color:#f8fafc; font-size:12px; }
+.restaurant-order-search input::placeholder { color:#9aa8bb; }
+.restaurant-order-statusbar { display:flex; min-height:48px; flex-wrap:wrap; align-items:center; gap:8px; border-bottom:1px solid #344156; padding:6px 12px; background:#1c293d; }
+.restaurant-order-status-filters button { min-height:29px; border-radius:20px; padding:4px 12px; font-size:11px; }
+.restaurant-order-last-updated { display:inline-flex; align-items:center; gap:6px; margin-left:auto; color:#a8b4c5; font-size:11px; white-space:nowrap; }
+.restaurant-order-last-updated i { width:7px; height:7px; border-radius:50%; background:#10b981; }
+.restaurant-order-refresh { display:grid; width:29px; height:29px; place-items:center; border:1px solid #40506a; border-radius:7px; background:#162238; color:#dce6f2; }
+.restaurant-order-groups { display:flex; flex:1; flex-direction:column; gap:13px; padding:12px; }
+.restaurant-order-group { min-width:0; }
+.restaurant-order-group > h2 { display:flex; width:max-content; align-items:center; gap:8px; margin:0 0 9px; border:1px solid #087b61; border-radius:7px; padding:5px 11px; background:#073c35; color:#54e0ba; font-size:11px; font-weight:850; letter-spacing:.06em; }
+.restaurant-order-group > h2 b { display:grid; min-width:18px; height:18px; place-items:center; border-radius:50%; padding:0 5px; background:#0b8d70; color:white; font-size:10px; }
+.restaurant-order-ticket-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,480px),516px)); align-items:start; gap:12px; }
+.restaurant-order-ticket { overflow:hidden; width:100%; border:2px solid #d7e0ea; border-top:4px solid #04a76b; border-radius:9px; background:#fff; color:#172033; box-shadow:0 2px 5px #0002; }
+.restaurant-order-ticket.is-preparing { border-top-color:#e7a321; }
+.restaurant-order-ticket.is-pending { border-top-color:#3986d7; }
+.restaurant-order-ticket-header { display:flex; min-height:39px; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:7px; padding:6px 9px; background:#f8fafc; }
+.restaurant-order-ticket-heading,.restaurant-order-ticket-meta { display:flex; min-width:0; flex-wrap:wrap; align-items:center; gap:7px; }
+.restaurant-order-ticket-heading > strong { color:#243247; font-size:12px; font-weight:850; }
+.restaurant-order-destination { display:inline-flex; align-items:center; gap:4px; border-radius:5px; padding:3px 6px; background:#49bfd8; color:white; font-size:10px; font-weight:850; text-transform:uppercase; }
+.restaurant-order-destination.is-delivery { background:#0f9d78; }
+.restaurant-order-destination.is-retiro { background:#6374cb; }
+.restaurant-order-ticket-meta { color:#64748b; font-size:10px; }
+.restaurant-order-state { border-radius:12px; padding:3px 7px; background:#dbeafe; color:#1d5c97; font-size:10px; }
+.restaurant-order-state.is-complete { background:#d7f5e7; color:#087449; }
+.restaurant-order-state.is-preparing { background:#fff2cd; color:#9b6500; }
+.restaurant-order-state.is-pending { background:#e4edfb; color:#315d9b; }
+.restaurant-order-customer { margin:0; border-top:1px solid #edf0f4; padding:5px 10px 0; color:#64748b; font-size:10px; }
+.restaurant-order-addition { margin:5px 9px 0; border-radius:5px; padding:3px 6px; background:#fff0f2; color:#d92d56; font-size:10px; font-weight:850; }
+.restaurant-order-lines { margin:5px 9px 0; border-radius:6px; padding:3px 7px; background:#f8f6f2; }
+.restaurant-order-line { display:flex; min-height:29px; align-items:center; justify-content:space-between; gap:8px; border-bottom:1px dotted #e8e1d6; padding:4px 2px; font-size:11px; }
+.restaurant-order-line:last-child { border-bottom:0; }
+.restaurant-order-line > span:first-child { min-width:0; }
+.restaurant-order-line small { display:block; color:#64748b; font-size:10px; }
+.restaurant-order-line-state { flex:none; border-radius:4px; padding:2px 5px; background:#fff1ce; color:#986000; font-size:9px; font-weight:850; }
+.restaurant-order-line-state.is-done { background:#a3a3a3; color:white; }
+.restaurant-order-kots { margin:7px 9px 0; border-radius:6px; padding:6px 7px; background:#f8f6f2; }
+.restaurant-order-kots h4 { display:flex; align-items:center; gap:5px; margin:0 0 3px; color:#4b5563; font-size:10px; font-weight:850; }
+.restaurant-order-kots h4 span { display:grid; min-width:16px; height:16px; place-items:center; border-radius:10px; background:#e5e7eb; padding:0 4px; font-size:9px; }
+.restaurant-order-kot-row { display:flex; min-height:27px; align-items:center; gap:6px; border-bottom:1px dotted #e5ddd2; font-size:9px; }
+.restaurant-order-kot-row:last-child { border-bottom:0; }
+.restaurant-order-kot-number { color:#475569; font-weight:850; }
+.restaurant-order-kot-row strong { max-width:43%; overflow:hidden; border-radius:4px; padding:2px 5px; background:#7b2b35; color:white; text-overflow:ellipsis; white-space:nowrap; }
+.restaurant-order-kot-row small { color:#64748b; white-space:nowrap; }
+.restaurant-order-kot-state { border-radius:10px; padding:3px 7px; background:#e8edf3; color:#536174; font-size:9px; white-space:nowrap; }
+.restaurant-order-kot-state.is-done { background:#d9e1e8; color:#4b5563; }
+.restaurant-order-kot-state.is-preparing { background:#fff0c2; color:#8a5b00; }
+.restaurant-order-kot-row button { display:grid; width:23px; height:23px; flex:none; place-items:center; margin-left:auto; border-radius:4px; background:#9747b7; color:white; }
+.restaurant-order-ticket-footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin:7px 9px 9px; border-top:1px solid #e8edf2; padding-top:7px; }
+.restaurant-order-ticket-footer > div:first-child { display:flex; align-items:center; justify-content:space-between; gap:14px; color:#64748b; font-size:11px; }
+.restaurant-order-ticket-footer > div:first-child strong { color:#e58a00; font-size:13px; font-weight:900; }
+.restaurant-order-ticket-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; }
+.restaurant-order-ticket-actions button { display:inline-flex; min-height:28px; align-items:center; justify-content:center; gap:4px; border:1px solid #d1d5db; border-radius:5px; padding:4px 9px; background:#f3f4f6; color:#344054; font-size:10px; font-weight:750; }
+.restaurant-order-ticket-actions button.is-charge { border-color:#f15a05; background:#ff6600; color:white; }
+.restaurant-order-ticket-actions button.is-advance { border-color:#2563eb; background:#2563eb; color:white; }
+.restaurant-order-ready { align-self:center; border-radius:5px; padding:6px 9px; background:#e1f5eb; color:#087449; font-size:10px; font-weight:800; }
+.restaurant-order-empty { display:flex; min-height:180px; flex-direction:column; align-items:center; justify-content:center; gap:7px; color:#9eacbf; font-size:12px; text-align:center; }
+.restaurant-order-empty strong { color:#e2e8f0; font-size:14px; }
+@media (max-width:760px) {
+ .restaurant-order-toolbar { align-items:stretch; }
+ .restaurant-order-type-filters { width:100%; }
+ .restaurant-order-tools { width:100%; }
+ .restaurant-order-search { flex:1; }
+ .restaurant-order-last-updated { margin-left:0; }
+ .restaurant-order-ticket-grid { grid-template-columns:minmax(0,1fr); }
+}
 .restaurant-catalogos .restaurant-modal > div:first-child button { color:white; }
 .restaurant-delivery-workspace .restaurant-delivery-header > div h2 { font-size:16px; }
 .restaurant-delivery-workspace .restaurant-delivery-header > div p { font-size:12px; }

@@ -935,7 +935,21 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
         const sectionRestaurante = partesRestaurante[1] === 'pedidos-web' ? 'pos' : partesRestaurante[1] || 'mapa';
         if (sectionRestaurante === 'mesas') return <RestauranteMesas key={`${refreshKey}-mesas`} />;
         if (sectionRestaurante === 'catalogos') return <CatalogoQR key={`${refreshKey}-catalogos`} initialSection="catalogos" modoRestaurante />;
-        return <Restaurante key={location.pathname} section={sectionRestaurante} deliveryView={partesRestaurante[2] === 'configuracion' ? 'configuracion' : 'completo'} />;
+        return <Restaurante
+          key={location.pathname}
+          section={sectionRestaurante}
+          deliveryView={partesRestaurante[2] === 'configuracion' ? 'configuracion' : 'completo'}
+          cajaInfo={cajaActual}
+          cajaCargando={cargandoCaja}
+          session={session}
+          perfilUsuario={perfilUsuario}
+          onCajaAbierta={(caja) => setCajaActual(caja)}
+          onCierreCaja={() => {
+            setCajaActual(null);
+            setRefreshInicio((prev) => prev + 1);
+          }}
+          onAbrirGuia={() => setGuiaVisible(true)}
+        />;
       }
 
       case 'repartidor_entregas':
