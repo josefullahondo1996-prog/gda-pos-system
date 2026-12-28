@@ -554,7 +554,17 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
           .select('pedido_id').in('pedido_id', pedidoIds);
         if (errorCobro) throw errorCobro;
         if (cobros?.length) throw new Error('Uno o más pedidos de esta cuenta ya fueron cobrados. Actualiza Restaurante.');
-        const lineas = pedidos.flatMap((pedido) => (Array.isArray(pedido.items) ? pedido.items : []).map((linea, index) => ({ ...linea, _pedido_id: pedido.id, _pedido_numero: pedido.numero_pedido, _linea: index })));
+        const seleccion = pedidoRestauranteInicial?.seleccion || null;
+        const lineas = pedidos.flatMap((pedido) => {
+          const items = Array.isArray(pedido.items) ? pedido.items : [];
+          const elegidas = seleccion?.find(s => String(s.pedido_id) === String(pedido.id));
+          if (seleccion && (!elegidas || !Array.isArray(elegidas.lineas) || !elegidas.lineas.length ||
+            elegidas.lineas.some(l => !Number.isInteger(l.indice) || !items[l.indice] || JSON.stringify(items[l.indice]) !== JSON.stringify(l.item)))) {
+            throw new Error('La comanda cambió. Volvé a seleccionar los productos para cobrar.');
+          }
+          return items.flatMap((linea, index) => !seleccion || elegidas.lineas.some(l => l.indice === index)
+            ? [{ ...linea, _pedido_id: pedido.id, _pedido_numero: pedido.numero_pedido, _linea: index }] : []);
+        });
         const filas = lineas.map((linea) => {
           const producto = productos.find((item) => String(item.id) === String(linea.producto_id));
           const cantidad = Number(linea.cantidad);
@@ -570,7 +580,7 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
         if (!vigente) return;
         setCarrito(filas);
         const primera = pedidos[0];
-        setCliente(primera.mesa_nombre || primera.cliente_nombre || 'Cliente Ocasional');
+        setCliente(pedidoRestauranteInicial?.clienteNombre || primera.cliente_nombre || 'Cliente Ocasional');
         setNotaVenta([`Cuenta QR ${primera.mesa_nombre || 'Mesa'} · ${pedidos.map((pedido) => pedido.numero_pedido).join(', ')}`, ...pedidos.map((pedido) => pedido.nota).filter(Boolean)].join(' | '));
         const impuestos = filas.map((fila) => {
           const tasa = String(fila.iva || '').match(/(\d+(?:[.,]\d+)?)\s*%/);
@@ -579,10 +589,10 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
           return Number(fila.qr_subtotal_fijo) * porcentaje / (100 + porcentaje);
         });
         const ivaIncluido = impuestos.some((valor) => valor === null) ? null : Math.round(impuestos.reduce((a, b) => a + b, 0));
-        setPedidoRestaurante({ ids: pedidos.map((pedido) => pedido.id), mesa_nombre: primera.mesa_nombre, cliente_nombre: primera.cliente_nombre, ivaIncluido, numero_pedido: pedidos.length === 1 ? primera.numero_pedido : `${pedidos.length} comandas` });
+        setPedidoRestaurante({ ids: pedidos.map((pedido) => pedido.id), seleccion, mesa_nombre: primera.mesa_nombre, cliente_nombre: pedidoRestauranteInicial?.clienteNombre || primera.cliente_nombre, ivaIncluido, numero_pedido: pedidos.length === 1 ? primera.numero_pedido : `${pedidos.length} comandas` });
         setMonedaVenta('PYG');
         setMetodoCobroRestaurante('Efectivo');
-        setRecibidoCobroRestaurante(String(pedidos.reduce((suma, pedido) => suma + Number(pedido.total || 0), 0)));
+        setRecibidoCobroRestaurante(String(filas.reduce((suma, fila) => suma + Number(fila.qr_subtotal_fijo || 0), 0)));
         setImprimirCobroRestaurante(false);
         setCobroRestauranteAbierto(true);
         notificarRef.current.info(`Cuenta de ${primera.mesa_nombre || 'mesa'} cargada con ${pedidos.length} comanda(s). Revisa el total y cobra con el método habitual.`);
@@ -600,7 +610,7 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
       vigente = false;
       if (pedidoRestauranteCargadoRef.current === clavePedidos) pedidoRestauranteCargadoRef.current = null;
     };
-  }, [pedidoRestauranteInicial?.id, pedidoRestauranteInicial?.ids, cargando, empresaId, productos, cobroSoloDialogo]);
+  }, [pedidoRestauranteInicial?.id, pedidoRestauranteInicial?.ids, pedidoRestauranteInicial?.seleccion, pedidoRestauranteInicial?.clienteNombre, cargando, empresaId, productos, cobroSoloDialogo]);
 
   useEffect(() => {
     const pedidoId = pedidoDeliveryInicial?.id ? String(pedidoDeliveryInicial.id) : '';
@@ -1142,7 +1152,14 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
           p_ubicacion_id: ubicacionActivaId || null,
         })
         : pedidoRestaurante
-          ? await supabase.rpc('registrar_venta_pedidos_qr', {
+          ? pedidoRestaurante.seleccion
+            ? await supabase.rpc('registrar_venta_pedidos_qr_aparte', {
+              p_seleccion: pedidoRestaurante.seleccion,
+              p_venta: nuevaVenta,
+              p_items: itemsParaRpc,
+              p_ubicacion_id: ubicacionActivaId || null,
+            })
+            : await supabase.rpc('registrar_venta_pedidos_qr', {
             p_pedido_ids: pedidoRestaurante.ids,
             p_venta: nuevaVenta,
             p_items: itemsParaRpc,
@@ -1154,6 +1171,9 @@ const PuntoDeVenta = ({ cajaInfo, session, perfilUsuario, pedidoRestauranteInici
             p_ubicacion_id: ubicacionActivaId || null,
           });
       if (error) {
+        if (pedidoRestaurante?.seleccion && String(error.message || '').includes('registrar_venta_pedidos_qr_aparte')) {
+          throw new Error('Falta aplicar la migración de cobro aparte en Supabase. No se registró la venta.');
+        }
         if (String(error.message || '').includes('PEDIDO_DELIVERY_YA_FACTURADO')) throw new Error('Este pedido delivery ya fue facturado. Actualiza la bandeja de Delivery.');
         if (String(error.message || '').includes('PEDIDO_DELIVERY_TOTAL_O_COBRO_MODIFICADO')) throw new Error('El total o el efectivo no coincide con el importe registrado por el repartidor. No se guardó la venta.');
         if (String(error.message || '').includes('PEDIDO_DELIVERY_SUCURSAL_NO_COINCIDE')) throw new Error('Abre la caja de la sucursal a la que pertenece este pedido delivery antes de facturarlo.');

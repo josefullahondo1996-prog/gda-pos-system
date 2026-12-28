@@ -1,0 +1,36 @@
+.scm-fondo{position:fixed;inset:0;z-index:13000;display:grid;place-items:center;padding:16px;background:rgba(10,16,25,.58)}
+.scm-dialogo{width:min(560px,100%);max-height:calc(100dvh - 32px);overflow:auto;border-radius:14px;background:#fff;color:#172033;box-shadow:0 18px 55px #0004;font-family:Inter,Arial,sans-serif;font-size:14px;outline:none}
+.scm-dialogo *{box-sizing:border-box}
+.scm-dialogo header{padding:15px 18px 11px;font-size:16px;border-bottom:1px solid #e4e0da}
+.scm-tabs{display:flex;background:#f6f3ef;padding:0 18px;border-bottom:1px solid #e4e0da;gap:6px}
+.scm-dialogo button{font:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.scm-dialogo button:disabled{opacity:.6;cursor:not-allowed}
+.scm-tabs button{flex:1;background:transparent;border:0;border-bottom:2px solid transparent;padding:13px 4px;color:#777;font-weight:650;font-size:12px}
+.scm-tabs button[aria-pressed=true]{color:#172033;border-bottom-color:#e79a13}
+.scm-cuerpo{padding:14px 18px 12px;display:grid;gap:10px}
+.scm-cuerpo small{color:#737373;font-size:11px}
+.scm-dialogo input:not([type=checkbox]),.scm-dialogo select{width:100%;min-width:0;height:46px;border:1px solid #d9e1eb;background:#fff;color:#172033;border-radius:0;padding:0 15px;font:400 16px Inter,Arial,sans-serif}
+.scm-dialogo input::placeholder{color:#94a0b0}
+.scm-dialogo input:focus,.scm-dialogo select:focus{outline:2px solid #88b9f5;outline-offset:-2px}
+.scm-dialogo label{display:grid;gap:4px;min-width:0;color:#696969;font-size:10px;font-weight:750;letter-spacing:.015em}
+.scm-modos,.scm-dos,.scm-documento{display:grid;gap:7px;grid-template-columns:1fr 1fr}
+.scm-modos button{border:1px solid #d7d7d7;background:#eee;color:#525252;border-radius:6px;padding:9px 5px;font-size:13px;font-weight:600}
+.scm-modos button[aria-pressed=true]{background:#ed9500;color:white;border-color:#ed9500;font-weight:750}
+.scm-info{display:flex;align-items:flex-start;gap:4px;margin:6px 0 0;border:1px solid #bcd8fc;background:#eaf2fc;color:#2448ad;border-radius:8px;padding:11px;font-size:12px;font-weight:650;line-height:1.4}
+.scm-info svg{flex:none}
+.scm-correo{grid-template-columns:2.55fr 1fr}
+.scm-documento{grid-template-columns:1fr 2.25fr auto;align-items:end}
+.scm-documento button{height:46px;padding:0 12px;background:#172033;color:#ffcf43;border:0;border-radius:6px;font-size:12px;font-weight:700}
+.scm-dialogo .scm-check{display:flex;align-items:center;gap:5px;font-size:11px;letter-spacing:0}
+.scm-check input{margin:0;width:14px;height:14px}
+.scm-dialogo footer{display:flex;justify-content:flex-end;gap:8px;padding:10px 18px 14px;border-top:1px solid #e4e0da}
+.scm-dialogo footer button{background:#ebe7df;border:0;border-radius:10px;padding:11px 16px;font-size:13px;font-weight:700;color:#30343c}
+.scm-dialogo footer .scm-guardar{background:#166534;color:white}
+.scm-rapido-enlace{min-height:38px;border:1px dashed #e9a632;background:#faf7f0;color:#956000;border-radius:7px;font-size:13px!important;font-weight:750!important}
+.scm-resultados{display:grid;gap:3px;max-height:200px;overflow:auto}
+.scm-resultados button{display:flex;align-items:flex-start;flex-direction:column;text-align:left;background:#f8fafc;color:#172033;border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px}
+.scm-resultados button:hover{background:#e8f0ff}
+.scm-mensaje{color:#85560c;background:#fffbeb;border:1px solid #fde3aa;padding:8px;border-radius:6px;font-size:12px;margin:0}
+.mesa-cliente-elegido{background:#103d38;border-color:#16866b}
+.mesa-cliente-nombre small{display:block;font-size:10px;font-weight:600;color:#a7f3d0;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:460px){.scm-dos,.scm-correo{grid-template-columns:1fr}.scm-modos button{font-size:11px}.scm-documento{grid-template-columns:1fr 2fr auto}}

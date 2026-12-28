@@ -1848,10 +1848,6 @@ export default function Dashboard({ session, perfilUsuario, initialView = 'inici
           </nav>
         )}
 
-        {!posPantallaCompleta && <button type="button" onClick={() => setGuiaVisible(true)} className="fixed bottom-[4.75rem] right-4 z-40 inline-flex items-center gap-2 rounded-full bg-slate-900 px-4 py-3 text-sm font-bold text-white shadow-xl transition hover:bg-slate-700 md:bottom-5" aria-label="Abrir guía de inicio">
-          <BookOpen size={17} /> <span>Guía</span>
-        </button>}
-
         <GuiaInicial
           empresaId={empresaInfo.id}
           usuarioId={perfilUsuario?.auth_user_id || session?.user?.id}

@@ -1,0 +1,54 @@
+.mesa-panel{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:#fff;color:#172033;border-left:1px solid #cbd5e1}
+.mesa-panel button{cursor:pointer}.mesa-panel button:disabled{cursor:not-allowed;opacity:.55}
+.mesa-panel-head{background:#131e30;color:#e5edf8;padding:12px 14px;flex:none}
+.mesa-panel-title,.mesa-total-row,.mesa-linea,.mesa-linea-precio,.mesa-cobros,.mesa-tools,.mesa-step,.mesa-borrador{display:flex;align-items:center;gap:7px}
+.mesa-panel-title{flex-wrap:wrap}.mesa-panel-title button{display:flex;align-items:center;gap:4px;border:1px solid #39465a;background:#202c40;color:white;padding:6px 9px;border-radius:8px;font-size:12px;font-weight:700}
+.mesa-panel-title>b{background:#fbbf24;color:#172033;border-radius:5px;padding:3px 7px;font-size:11px;overflow-wrap:anywhere}
+.mesa-panel-head p{color:#79b5fa;font-size:11px;font-weight:700;margin:5px 0 9px}
+.mesa-cliente{display:flex;align-items:center;gap:8px;border:1px solid #39465a;background:#202c40;border-radius:22px;padding:8px 12px;font-size:12px;font-weight:700;color:white}
+.mesa-cliente-fila{display:flex;align-items:center;gap:7px}
+.mesa-cliente{position:relative;flex:1;min-width:0;cursor:pointer}
+.mesa-cliente-nombre{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff;font-size:12px;font-weight:700}
+.mesa-cliente select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.mesa-cliente:focus-within{outline:2px solid #60a5fa;outline-offset:2px}
+.mesa-cliente select option{background:white;color:#172033}
+.mesa-cliente-nuevo{display:grid;place-items:center;width:33px;height:33px;border-radius:50%;background:#2563eb;color:white}
+.mesa-panel-scroll{flex:1;min-height:130px;overflow:auto;padding:12px 14px}
+.mesa-personas{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px dashed #dce3ec}
+.mesa-personas>span,.mesa-panel-scroll h3{font-size:10px;letter-spacing:.05em;text-transform:uppercase;font-weight:800;color:#64748b}
+.mesa-personas button{display:flex;align-items:center;gap:2px;border:1px solid #ded8cd;border-radius:20px;padding:4px 8px;font-size:10px;font-weight:700;background:#fff;color:#334155}
+.mesa-personas button[aria-pressed=true]{background:#2563eb;color:white;border-color:#2563eb}
+.mesa-personas .mesa-add-persona{border-style:dashed}
+.mesa-panel-scroll h3{margin:11px 0 5px}
+.mesa-comanda{padding:4px 0 6px;border-bottom:1px solid #e9edf2}
+.mesa-comanda-num{font-size:11px;color:#916527;font-weight:700;margin:3px 0}
+.mesa-linea,.mesa-borrador{justify-content:space-between;padding:5px 0;font-size:12px;gap:5px}
+.mesa-linea strong,.mesa-borrador strong{font-weight:800;color:#172033}
+.mesa-linea-precio{white-space:nowrap;font-size:11px;gap:5px}.mesa-linea-precio>span{color:#64748b}
+.mesa-linea-precio button{color:#dc2626;padding:3px}.mesa-tags{display:flex;gap:3px;flex-wrap:wrap;margin-top:3px}
+.mesa-tags span{font-size:9px;font-weight:700;border-radius:8px;background:#edf0f3;color:#64748b;padding:1px 5px}
+.mesa-muted{font-size:12px;color:#64748b;margin:12px 0}.mesa-borrador small{display:block;color:#64748b}
+.mesa-step button,.mesa-tools button{display:grid;place-items:center;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#172033;width:27px;height:27px;font-weight:700}
+.mesa-modal textarea{display:block;width:100%;border:1px solid #cbd5e1;border-radius:6px;padding:7px;margin-top:4px;color:#172033;font-size:13px;background:white;font-weight:400}
+.mesa-panel-footer{flex:none;border-top:1px solid #dce3ec;padding:9px 12px;background:#f8fafc}
+.mesa-total-row{justify-content:space-between;flex-wrap:wrap;margin-bottom:8px}.mesa-total-row>strong{font-size:11px;white-space:nowrap}.mesa-total-row>strong b{font-size:19px;margin-left:4px}
+.mesa-tools{gap:4px}.mesa-tools button{width:30px;height:30px}.mesa-tools button:last-child{color:#dc2626}
+.mesa-enviar,.mesa-confirmar{width:100%;border-radius:9px;padding:10px;background:#e7a85e;color:white;font-size:12px;font-weight:800}
+.mesa-enviar:not(:disabled){background:#ea790c}.mesa-cobros{margin-top:6px;gap:5px}.mesa-cobros button{display:flex;align-items:center;justify-content:center;gap:4px;flex:1;border:1px solid #cbd5e1;border-radius:8px;padding:8px 4px;background:white;font-size:11px;font-weight:800;white-space:nowrap;color:#172033}
+.mesa-cobros .mesa-cobrar,.mesa-confirmar{background:#059669;color:#fff;border-color:#059669}
+.mesa-modal-fondo{position:fixed;inset:0;z-index:11000;display:grid;place-items:center;padding:16px;background:#0f172a99}
+.mesa-modal{width:min(420px,100%);max-height:85dvh;overflow:auto;background:white;color:#172033;border-radius:13px;box-shadow:0 16px 45px #0004;padding:16px;display:grid;gap:12px;font-size:14px}
+.mesa-modal header,.mesa-modal-list label,.mesa-modal-list p,.mesa-edit-line{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mesa-modal header{font-size:17px}.mesa-modal header button{padding:5px}.mesa-modal form{display:grid;gap:10px}
+.mesa-modal-list{display:grid;gap:8px}.mesa-edit-line input{width:65px;border:1px solid #cbd5e1;border-radius:5px;padding:5px}
+@media(max-width:1023px){.mesa-panel{min-height:420px;border-top:1px solid #cbd5e1;border-left:0}.mesa-panel-scroll{max-height:55dvh}}
+.mesa-panel-head{padding:12px 16px}
+.mesa-panel-title>b{font-weight:700}
+.mesa-panel-head p{font-weight:600}
+.mesa-panel-scroll{padding:12px 16px}
+.mesa-personas button{font-weight:600}
+.mesa-linea{padding:8px 0}
+.mesa-linea strong,.mesa-borrador strong{font-weight:650}
+.mesa-linea-precio b,.mesa-comanda-num{font-weight:650}
+.mesa-panel-footer{padding:10px 16px}
+

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Banknote, CheckCircle2, CreditCard, List, Printer, Repeat2, Users, X } from 'lucide-react';
+import { Banknote, CheckCircle2, CreditCard, List, Printer, Repeat2, UserRound, Users, X } from 'lucide-react';
 import './cobro-orden-restaurante.css';
 
 const gs = (n) => 'Gs. ' + Number(n || 0).toLocaleString('es-PY', { maximumFractionDigits: 0 });
@@ -11,13 +11,13 @@ const repartir = (total, cantidad) => {
   return Array.from({ length: cantidad }, (_, i) => ({ metodo: 'Efectivo', monto: String(base + (i < resto ? 1 : 0)) }));
 };
 
-export default function CobroOrdenRestaurante({ cuenta, items, total, clientes, onCliente, guardando, onCerrar, onConfirmar }) {
+export default function CobroOrdenRestaurante({ cuenta, items, total, clientes, cliente, onCliente, guardando, onCerrar, onConfirmar }) {
   const [modo, setModo] = useState('Juntos');
   const [personas, setPersonas] = useState(2);
   const [pagos, setPagos] = useState(() => repartir(total, 1));
   const [resumen, setResumen] = useState(false);
   const [credito, setCredito] = useState(false);
-  const [clienteCredito, setClienteCredito] = useState('');
+  const [clienteCredito, setClienteCredito] = useState(() => clientes.some(c => (c.nombre_empresa || c.nombre) === cliente) ? cliente : '');
   const [documento, setDocumento] = useState('Comprobante');
   const [error, setError] = useState('');
   const cerrarRef = useRef(null);
@@ -81,7 +81,8 @@ export default function CobroOrdenRestaurante({ cuenta, items, total, clientes, 
       <div className="cobro-orden-cuerpo">
         <main className="cobro-orden-detalle">
           <div className="cobro-orden-titulo"><h2 id="cobro-orden-titulo">{cuenta.mesa_nombre || 'Mesa'}</h2><span>Por cobrar</span></div>
-          <p className="cobro-orden-referencia">{cuenta.numero_pedido} · {cuenta.cliente_nombre || 'CLIENTE OCASIONAL'}</p>
+          <p className="cobro-orden-referencia">{cuenta.numero_pedido}</p>
+          <div className="cobro-orden-cliente"><UserRound size={16}/><span>Cliente</span><strong>{cliente || cuenta.cliente_nombre || 'Cliente Ocasional'}</strong></div>
           <div className="cobro-orden-resumen"><button type="button" aria-pressed={resumen} onClick={() => setResumen(!resumen)}><List size={14}/> Resumen</button></div>
           <div>{lineas.map((item, i) => <div className="cobro-orden-linea" key={item.pos_line_key || i}>
             <div><strong>{item.nombre}</strong><small>Entregado</small></div><span>{item.cantidad}×</span>

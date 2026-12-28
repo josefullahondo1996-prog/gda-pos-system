@@ -1,0 +1,25 @@
+.rp-pre-overlay{position:fixed;inset:0;z-index:12000;display:grid;place-items:center;background:rgba(15,23,32,.64);padding:16px}
+.rp-pre-dialog{width:min(804px,100%);max-height:92dvh;overflow:auto;background:#fff;border-radius:16px;padding:18px;color:#161b22;box-shadow:0 16px 48px #0003}
+.rp-pre-aviso{display:flex;align-items:center;gap:5px;padding:6px 9px;border:1px solid #cbd5e1;border-radius:7px;background:#eef2f6;color:#40546b;font-size:12px;font-weight:600}
+.rp-pre-aviso svg{flex:none}
+.rp-pre-ticket{width:min(290px,100%);margin:7px 0 14px;font:11px/1.45 'Courier New',monospace;color:#161616}
+.rp-pre-ticket header{text-align:center;display:grid;gap:1px;margin:0 0 12px}
+.rp-pre-ticket header strong{font:800 15px/1.3 Arial,sans-serif}
+.rp-pre-ticket header span,.rp-pre-ticket footer{color:#626262;font-size:10px}
+.rp-pre-lineas,.rp-pre-iva{border-top:1px dashed #c9c9c9;padding:7px 0}
+.rp-pre-lineas>div,.rp-pre-iva,.rp-pre-total{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.rp-pre-lineas b,.rp-pre-iva b,.rp-pre-total strong:last-child{white-space:nowrap}
+.rp-pre-lineas b,.rp-pre-iva b{font-weight:400}
+.rp-pre-total{border-top:1px dashed #c9c9c9;padding:7px 0;font-size:13px}
+.rp-pre-ticket footer{text-align:center;margin-top:8px;line-height:1.5}
+.rp-pre-acciones{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rp-pre-acciones button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:42px;border:1px solid #ded8cc;border-radius:9px;font-size:14px;font-weight:700;color:#555;background:#fafafa}
+.rp-pre-acciones button:first-child{background:#e3a014;border-color:#e3a014;color:white}
+@media print{
+  body > *:not(.rp-pre-overlay){display:none!important}
+  .rp-pre-overlay{position:static!important;display:block!important;padding:0!important;background:white!important}
+  .rp-pre-dialog{width:80mm!important;max-height:none!important;overflow:visible!important;padding:0!important;box-shadow:none!important;border-radius:0!important}
+  .rp-pre-aviso,.rp-pre-acciones{display:none!important}
+  .rp-pre-ticket{width:100%!important;margin:0!important}
+}
+
