@@ -263,7 +263,7 @@ export default function RestaurantePOS({ cajaInfo = null, cajaCargando = false, 
       setError('');
       const { data, error: catalogoError } = await supabase.from('catalogos_qr')
         .select('id,nombre,public_token,ubicacion_id,categoria,marca,precio_min,precio_max,color')
-        .eq('empresa_id', empresaId).eq('estado', 'Activo').order('nombre');
+        .eq('empresa_id', empresaId).eq('tipo_catalogo', 'restaurante').eq('estado', 'Activo').order('nombre');
       if (!vigente) return;
       if (catalogoError) {
         setError(`No se pudieron cargar los menús del restaurante: ${catalogoError.message}`);

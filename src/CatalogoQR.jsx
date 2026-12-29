@@ -6,6 +6,7 @@ import { useConfiguracionEmpresa } from './utils/useConfiguracionEmpresa';
 import { useNotificacion } from './NotificacionContext';
 import PizzaCustomizer from './PizzaCustomizer';
 import MapaDelivery, { zonaEnCoordenadas } from './MapaDelivery';
+import { productoEsGastronomico } from './utils/restauranteProducto';
 import { QRCodeSVG } from 'qrcode.react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ExternalLink, Copy, Download, Plus, Search, QrCode, Pencil, Pause, Play, Trash2, X, Save, Menu, ChevronLeft, ChevronRight, CheckCircle2, LoaderCircle, Minus, ShoppingCart, ClipboardList, Clock3, ChefHat, CircleX, RefreshCw, Truck } from 'lucide-react';
@@ -48,19 +49,23 @@ export default function CatalogoQR({ initialSection = 'catalogos', modoRestauran
     (async () => {
       setCargando(true);
       const [c, p, u] = await Promise.all([
-        supabase.from('catalogos_qr').select('*').eq('empresa_id', empresaId).order('creado_en', { ascending: false }),
-        supabase.from('productos').select('categoria,marca').eq('empresa_id', empresaId),
+        supabase.from('catalogos_qr').select('*').eq('empresa_id', empresaId).eq('tipo_catalogo', modoRestaurante ? 'restaurante' : 'general').order('creado_en', { ascending: false }),
+        supabase.from('productos').select('categoria,marca,datos_adicionales').eq('empresa_id', empresaId),
         supabase.from('ubicaciones_comerciales').select('id,nombre').eq('empresa_id', empresaId).eq('activo', true).order('nombre'),
       ]);
       if (!vigente) return;
-      setErrorCarga(c.error?.code === 'PGRST205' || c.error?.code === '42P01' ? 'Falta instalar la migración de Catálogo QR en Supabase. El módulo está listo, pero guardar y publicar seguirá desactivado hasta habilitar su tabla segura.' : (c.error ? `Error al cargar catálogos (${c.error.code || 'sin código'}): ${c.error.message || JSON.stringify(c.error)}` : ''));
+      const faltaSeparacion = ['42703', 'PGRST204'].includes(c.error?.code) && /tipo_catalogo/i.test(c.error?.message || '');
+      setErrorCarga(faltaSeparacion
+        ? 'Falta aplicar la migración que separa Carta Online gastronómica y Catálogo QR general. Aplicá supabase/migrations/20261228000000_restaurante_catalogos_separados.sql en Supabase.'
+        : c.error?.code === 'PGRST205' || c.error?.code === '42P01' ? 'Falta instalar la migración de Catálogo QR en Supabase. El módulo está listo, pero guardar y publicar seguirá desactivado hasta habilitar su tabla segura.' : (c.error ? `Error al cargar catálogos (${c.error.code || 'sin código'}): ${c.error.message || JSON.stringify(c.error)}` : ''));
       if (c.error && c.error.code !== 'PGRST205' && c.error.code !== '42P01') notificar.error(`No se pudieron cargar los catálogos: ${c.error.message}`);
       setCatalogos(c.data || []);
-      setCategorias([...new Set((p.data || []).map((x) => x.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b)));
-      setMarcas([...new Set((p.data || []).map((x) => x.marca).filter(Boolean))].sort((a, b) => a.localeCompare(b))); setUbicaciones(u.data || []); setCargando(false);
+      const productosDeEsteCatalogo = (p.data || []).filter((producto) => productoEsGastronomico(producto) === modoRestaurante);
+      setCategorias([...new Set(productosDeEsteCatalogo.map((x) => x.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b)));
+      setMarcas([...new Set(productosDeEsteCatalogo.map((x) => x.marca).filter(Boolean))].sort((a, b) => a.localeCompare(b))); setUbicaciones(u.data || []); setCargando(false);
     })();
     return () => { vigente = false; };
-  }, [empresaId]);
+  }, [empresaId, modoRestaurante]);
   const visibles = useMemo(() => catalogos.filter((c) => c.nombre.toLowerCase().includes(busqueda.toLowerCase())), [catalogos, busqueda]);
   const exportarCatalogos = async (tipo) => {
     const XLSX = await import('xlsx');
@@ -76,7 +81,7 @@ export default function CatalogoQR({ initialSection = 'catalogos', modoRestauran
   const guardar = async (e) => {
     e.preventDefault(); if (!empresaId || !form.nombre.trim()) return;
     setGuardando(true);
-    const payload = { ...form, nombre: form.nombre.trim(), empresa_id: empresaId, expira_el: form.expira_el || null, ubicacion_id: form.ubicacion_id || null, precio_min: form.precio_min === '' ? null : Number(form.precio_min), precio_max: form.precio_max === '' ? null : Number(form.precio_max) };
+    const payload = { ...form, tipo_catalogo: modoRestaurante ? 'restaurante' : 'general', nombre: form.nombre.trim(), empresa_id: empresaId, expira_el: form.expira_el || null, ubicacion_id: form.ubicacion_id || null, precio_min: form.precio_min === '' ? null : Number(form.precio_min), precio_max: form.precio_max === '' ? null : Number(form.precio_max) };
     const resp = editando
       ? await supabase.from('catalogos_qr').update(payload).eq('id', editando.id).eq('empresa_id', empresaId).select().single()
       : await supabase.from('catalogos_qr').insert(payload).select().single();
@@ -142,8 +147,8 @@ export default function CatalogoQR({ initialSection = 'catalogos', modoRestauran
 
   return <div className={modoRestaurante ? "restaurant-admin restaurant-catalogos w-full p-3" : "min-h-full overflow-auto bg-slate-50 p-4 md:p-7"}>
     <div className={modoRestaurante ? "space-y-4" : "mx-auto max-w-7xl space-y-6"}>
-      {modoRestaurante ? <header className="restaurant-page-heading"><h1>Mis Catálogos</h1><span>Administrá tu carta online</span></header> :       <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-gradient-to-r from-slate-900 to-slate-800 p-6 text-white shadow-lg">
-        <div><div className="mb-2 flex items-center gap-2 text-amber-300"><QrCode size={19}/><span className="text-xs font-bold uppercase tracking-[.18em]">{initialSection === 'mesas' ? 'Configuración · Mesas' : 'Carta Online · Catálogo QR'}</span></div><h1 className="text-2xl font-bold">{initialSection === 'mesas' ? 'Mesas y códigos QR' : 'Tus catálogos públicos'}</h1><p className="mt-1 text-sm text-slate-300">{initialSection === 'mesas' ? 'Elegí un catálogo activo para crear mesas y administrar sus códigos QR.' : 'Compartí tus productos y precios con un enlace o código QR.'}</p></div>
+      {modoRestaurante ? <header className="restaurant-page-heading"><h1>Mis Catálogos</h1><span>Cartas con productos configurados para el restaurante</span></header> :       <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-gradient-to-r from-slate-900 to-slate-800 p-6 text-white shadow-lg">
+        <div><div className="mb-2 flex items-center gap-2 text-amber-300"><QrCode size={19}/><span className="text-xs font-bold uppercase tracking-[.18em]">{initialSection === 'mesas' ? 'Configuración · Mesas' : 'Catálogo QR · Productos generales'}</span></div><h1 className="text-2xl font-bold">{initialSection === 'mesas' ? 'Mesas y códigos QR' : 'Tus catálogos públicos'}</h1><p className="mt-1 text-sm text-slate-300">{initialSection === 'mesas' ? 'Elegí un catálogo activo para crear mesas y administrar sus códigos QR.' : 'Compartí productos generales y precios con un enlace o código QR, sin mezclar la carta gastronómica.'}</p></div>
         <button onClick={abrirNuevo} className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-3 font-bold text-slate-900 hover:bg-amber-300"><Plus size={18}/> Nuevo catálogo</button>
       </header>}
 

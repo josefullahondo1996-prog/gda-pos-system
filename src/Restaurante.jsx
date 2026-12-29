@@ -355,7 +355,7 @@ export default function Restaurante({ section = 'mapa', deliveryView = 'completo
     const [rMesas, rPedidos, rCatalogos, rCobros, rProductos, rGrupos] = await Promise.all([
       supabase.from('catalogos_qr_mesas').select('*').eq('empresa_id', empresaId).order('nombre'),
       supabase.from('pedidos').select('*').eq('empresa_id', empresaId).order('creado_en', { ascending: false }).limit(250),
-      ['configuracion', 'pedidos'].includes(section) ? supabase.from('catalogos_qr').select('id,nombre,estado,public_token').eq('empresa_id', empresaId).eq('estado', 'Activo').order('nombre') : Promise.resolve({ data: [], error: null }),
+      ['configuracion', 'pedidos'].includes(section) ? supabase.from('catalogos_qr').select('id,nombre,estado,public_token').eq('empresa_id', empresaId).eq('tipo_catalogo', 'restaurante').eq('estado', 'Activo').order('nombre') : Promise.resolve({ data: [], error: null }),
       supabase.from('pedidos_qr_ventas').select('pedido_id,venta_id,estado_pago').eq('empresa_id', empresaId).order('creado_en', { ascending: false }).limit(250),
       supabase.from('productos').select('id,nombre,codigo,categoria,precio_venta,stock_actual,activo').eq('empresa_id', empresaId).eq('activo', true).order('nombre').limit(1000),
       section === 'mapa' ? supabase.from('restaurante_grupos_mesas').select('id,nombre,orden').eq('empresa_id', empresaId).order('orden').order('nombre') : Promise.resolve({ data: [] }),

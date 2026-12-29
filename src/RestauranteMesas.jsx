@@ -32,7 +32,7 @@ export default function RestauranteMesas() {
     if (!empresaId) return;
     setCargando(true);
     const respuestas = await Promise.all([
-      supabase.from('catalogos_qr').select('id,nombre,estado').eq('empresa_id', empresaId).order('nombre'),
+      supabase.from('catalogos_qr').select('id,nombre,estado').eq('empresa_id', empresaId).eq('tipo_catalogo', 'restaurante').order('nombre'),
       supabase.from('catalogos_qr_mesas').select('id,empresa_id,catalogo_id,nombre,public_token,activo,grupo_id,descripcion,orden').eq('empresa_id', empresaId).order('orden').order('nombre'),
       supabase.from('restaurante_grupos_mesas').select('*').eq('empresa_id', empresaId).order('orden').order('nombre'),
       supabase.from('ubicaciones_comerciales').select('id,nombre').eq('empresa_id', empresaId).eq('activo', true).order('nombre'),

@@ -3,9 +3,10 @@ export function productoTieneConfiguracionCocina(ajustes = {}) {
 }
 
 export function prepararDatosAdicionalesProducto(adicionales = {}, ajustes = {}) {
-  if (!productoTieneConfiguracionCocina(ajustes)) return { ...adicionales };
+  if (!productoTieneConfiguracionCocina(ajustes) || !productoEsGastronomico({ datos_adicionales: adicionales })) return { ...adicionales };
   return {
     ...adicionales,
+    gastronomia_catalogo: true,
     gastronomia_configurada: true,
     gastronomia_visible_pos: adicionales.gastronomia_visible_pos ?? true,
     gastronomia_enviar_cocina: adicionales.gastronomia_enviar_cocina ?? (ajustes.pizza_send_to_kitchen !== false),
@@ -14,13 +15,23 @@ export function prepararDatosAdicionalesProducto(adicionales = {}, ajustes = {})
   };
 }
 
+export function productoEsGastronomico(producto = {}) {
+  const adicionales = producto.datos_adicionales && typeof producto.datos_adicionales === 'object'
+    ? producto.datos_adicionales
+    : {};
+  if (typeof adicionales.gastronomia_catalogo === 'boolean') return adicionales.gastronomia_catalogo;
+  return adicionales.gastronomia_configurada === true
+    || adicionales.es_pizza === true
+    || Object.prototype.hasOwnProperty.call(adicionales, 'gastronomia_enviar_cocina')
+    || Object.prototype.hasOwnProperty.call(adicionales, 'gastronomia_permitir_notas')
+    || Object.prototype.hasOwnProperty.call(adicionales, 'gastronomia_canales')
+    || Boolean(String(adicionales.gastronomia_estacion_id || '').trim())
+    || Boolean(String(adicionales.gastronomia_etiqueta_cocina || '').trim());
+}
+
 export function productoVisibleEnMenuRestaurante(producto = {}) {
   const adicionales = producto.datos_adicionales && typeof producto.datos_adicionales === 'object'
     ? producto.datos_adicionales
     : {};
-  const configuracionGastronomica = adicionales.gastronomia_configurada === true
-    || Object.prototype.hasOwnProperty.call(adicionales, 'gastronomia_enviar_cocina')
-    || Boolean(String(adicionales.gastronomia_estacion_id || '').trim())
-    || Boolean(String(adicionales.gastronomia_etiqueta_cocina || '').trim());
-  return configuracionGastronomica && adicionales.gastronomia_visible_pos !== false;
+  return productoEsGastronomico(producto) && adicionales.gastronomia_visible_pos !== false;
 }
